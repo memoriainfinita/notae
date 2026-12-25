@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 SVG chord and scale diagram renderer for fretted, keyboard, and bowed instruments, and for isomorphic hex grids.
-Zero runtime dependencies. 24 kb compiled bundle.
+Zero runtime dependencies. 25 kb compiled bundle.
 
 **[Live demo](https://memoriainfinita.github.io/notae/)** · **[Playground](https://memoriainfinita.github.io/notae/playground.html)**
 

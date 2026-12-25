@@ -10,14 +10,14 @@ last_updated: 2026-12-25
 - **Stack:** TypeScript vanilla, esbuild, zero runtime deps
 - **Fuentes:** `src/index.ts` (entrada pública), `src/fretboard.ts`, `src/piano.ts`, `src/bowed.ts`, `src/hexgrid.ts`, `src/types.ts`, `src/utils.ts` (nombres de nota y grados), `src/svg.ts` (escapado, estilo, filtro, marco y nombre)
 - **Tests:** `pnpm test`, vitest en `tests/unit/`; `tests/site.test.mjs`, la web en Firefox y Chrome con Playwright externo
-- **Build:** `pnpm run build:lib` → `dist/notae.js` (IIFE, global `Notae`, 24 kb), versionado, y su copia `docs/notae.js`; una prueba comprueba que son iguales. `pnpm run dev` (watch) / `pnpm run build` (una vez) compilan la demo local
+- **Build:** `pnpm run build:lib` → `dist/notae.js` (IIFE, global `Notae`, 25 kb), versionado, y su copia `docs/notae.js`; una prueba comprueba que son iguales. `pnpm run dev` (watch) / `pnpm run build` (una vez) compilan la demo local
 - **Demo local:** `demo/` (`index.html` + `demo.ts`, `sandbox.html` + `sandbox.ts`), sin versionar
 - **Web:** `docs/` (`index.html`, `playground.html`) en GitHub Pages desde `/docs` en `master`: https://memoriainfinita.github.io/notae/. Usa su propia copia de notae y UMT fijado por CDN
 - **Package manager:** pnpm 11 (`packageManager` en `package.json`; `pnpm-workspace.yaml` aprueba el script de instalación de esbuild), no npm, por los ataques a paquetes de npm de 2026
 - **Package name:** `notae`
 - **UMT repo:** `github.com/memoriainfinita/UMT`, fijado a `v0.5.0` en docs y README (CDN `UMT@v0.5.0`). Subir de versión a mano
 - **Publicado:** repo público `memoriainfinita/notae`, GPL-3.0. README y portada recomiendan la última etiqueta (`v0.3.0`): al cambiar la biblioteca, etiqueta nueva y los dos textos
-- **Quién la usa:** MODUS, con una copia fijada a un commit (`PINS.notae` en su `scripts/vendor.mjs`). Un push aquí no la cambia
+- **Quién la usa:** MODUS, con una copia fijada a una etiqueta (`PINS.notae` en su `scripts/vendor.mjs`; hoy `v0.3.0`). Un push aquí no la cambia: hay que subir la etiqueta allí
 
 ---
 
@@ -39,7 +39,8 @@ BowedChord {
 }
 PianoChord {
   name, keys[], fingers?,
-  colors?: (string|null)[],   // per-key dot color override
+  colors?: (string|null)[],   // per-key color override
+  highlights?: ('dot'|'key'|'both'|null)[],   // per-key mark, wins over pianoHighlight
   range?, root?
 }
 ```
