@@ -22,7 +22,7 @@ export type StyleOptions = {
   stringSpacing?: number
   /** Distance between fret lines (px). */
   fretSpacing?: number
-  /** Number of frets to display. */
+  /** Number of frets to display. Default: 5, or as many as the notes need. Set it to fix the size: frets beyond are not drawn. */
   numFrets?: number
   nutWidth?: number
   chordNameColor?: string
@@ -77,16 +77,20 @@ export type StyleOptions = {
   diagramPadding?: number
   showPianoNoteLabels?: boolean
   pianoNoteLabelPosition?: 'top' | 'bottom'
-  /** Show scale degrees (R, 3, b7…) instead of finger numbers. Requires `chord.root`. */
+  /**
+   * Show scale degrees (R, 3, b7…) instead of finger numbers. Requires `chord.root`. On the piano
+   * they follow the spelling (F# over C is #4, Gb is b5); on strings there is one name per
+   * semitone, and `dotLabels` gives any other.
+   */
   showDegrees?: boolean
-  /** Fretboard: show the note name (C, F#…) on each dot. `showDegrees` wins when both are set. */
+  /** Fretboard and bowed: show the note name (C, F#…) on each dot. `showDegrees` wins when both are set. */
   showNoteNames?: boolean
-  /** Spell note names with flats (Bb) instead of sharps (A#). Used by `showNoteNames`. */
+  /** Spell note names with flats (Bb) instead of sharps (A#). Used by `showNoteNames` and `stringLabelMode: 'notes'`. */
   preferFlats?: boolean
   showFingerNumbers?: boolean
   /**
    * Fretboard: a `0` inside a string's fret array (a scale note on the open string) is drawn
-   * as the open-string ring, in the dot's color. Off: such a `0` is not drawn.
+   * as the open-string ring, in the dot's color. Default: true. Off: such a `0` is not drawn.
    */
   showOpenNotes?: boolean
   showStringLabels?: boolean
@@ -192,7 +196,7 @@ export const DEFAULT_STYLE: Required<StyleOptions> = {
   showNoteNames: false,
   preferFlats: false,
   showFingerNumbers: true,
-  showOpenNotes: false,
+  showOpenNotes: true,
   showStringLabels: true,
   stringLabelMode: 'tuning',
   stringLabelPosition: 'bottom',
@@ -260,21 +264,22 @@ export type FretboardChord = {
    * `null` or a missing entry falls back to them.
    */
   dotLabels?: (string | null)[][]
-  /** Absolute fret number of the first displayed fret (shown as a label). Default: 1. */
+  /** Absolute fret number of the first displayed fret (shown as a label). Default: 1, or the lowest fretted note when the chord does not fit from the nut. */
   baseFret?: number
   /**
    * Barre definitions. `startString` and `endString` are 1-indexed from the lowest string
    * (e.g. `startString: 1, endString: 6` = full barre across all 6 strings).
    */
   barres?: Array<{ fret: number; startString: number; endString: number }>
-  /** Open-string note names, low→high (e.g. `['E','A','D','G','B','E']`). Used for string labels and degree calculation. */
+  /** Open-string note names, low→high (e.g. `['E','A','D','G','B','E']`; an octave, as in `'E2'`, is allowed). Used for string labels and degree calculation. */
   tuning?: string[]
   /** Root note name (e.g. `'C'`, `'F#'`). Required for `showDegrees`. */
   root?: string
   /**
    * Fret at which each string starts (for instruments with partial strings, e.g. 5-string banjo).
    * Index 0 = lowest string. `0` or omit = string starts at the nut.
-   * A string where `frets[i] === stringOffset[i]` is shown as open (no dot).
+   * Its frets are counted from the nut, like the others': `frets[i] === stringOffset[i]` is the
+   * open string (no dot), and there is nothing to fret before it.
    *
    * @example
    * // 5-string banjo: drone string (index 0) starts at fret 5
@@ -285,11 +290,11 @@ export type FretboardChord = {
 
 export type BowedChord = {
   name: string
-  strings: (number | number[] | null)[]  // per string: 0=open, 1-N=finger slot, null=not played
+  strings: (number | number[] | null)[]  // per string, semitones above the open string: 0=open, null=not played
   fingers?: (number | null)[]            // one finger number per string (shown only for single-note strings)
   colors?: (string | null)[]
-  position?: number                       // hand position (1=nut shown, >1=position marker + roman numeral)
-  numSlots?: number                       // default 4
+  position?: number                       // slot where the drawing starts, written beside it (1 = at the nut)
+  numSlots?: number                       // default 4, or as many as the notes need
   tuning?: string[]
   root?: string
 }
@@ -311,7 +316,7 @@ export type PianoChord = {
   /**
    * Active keys in scientific pitch notation: note name followed by octave number.
    * Examples: `'C4'` (middle C), `'Bb3'`, `'F#5'`.
-   * Default display range is C3–B4; set `range` to show other octaves.
+   * Without `range`, C3–B4 is drawn, and more octaves if the notes need them.
    */
   keys: string[]
   /** Finger numbers parallel to `keys`. `0` = no number shown. */
@@ -319,8 +324,8 @@ export type PianoChord = {
   /** Per-key dot color override, parallel to `keys`. `null` = use `activeKeyColor` default. */
   colors?: (string | null)[]
   /**
-   * Visible keyboard range in scientific pitch notation. Defaults to `{ from: 'C3', to: 'B4' }`.
-   * Set this if any key in `keys` falls outside that range.
+   * Visible keyboard range in scientific pitch notation. Keys outside it are not drawn. A black
+   * key at either end takes the white one beside it.
    *
    * @example
    * range: { from: 'A2', to: 'C6' }

@@ -1,27 +1,40 @@
-import { BowedChord, StyleOptions, DEFAULT_STYLE } from './types'
-import { buildFilter, noteAtFret, degreeLabel } from './utils'
+import { BowedChord, StyleOptions } from './types'
+import { noteAtFret, degreeLabel } from './utils'
+import { esc, nameText, resolveStyle, svgWrap } from './svg'
 
-function svgWrap(totalW: number, totalH: number, s: Required<StyleOptions>, inner: string): string {
-  const bw = s.borderWidth
-  const half = bw / 2
-  const svgW = totalW + 2 * bw
-  const svgH = totalH + 2 * bw
-  const def = buildFilter(s.filterStyle, s)
-  const fAttr = def ? ' filter="url(#notae-f)"' : ''
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-bw} ${-bw} ${svgW} ${svgH}" width="${svgW}" height="${svgH}">`
-  if (def) svg += `<defs>${def}</defs>`
-  if (s.backgroundColor !== 'transparent' || bw > 0) {
-    svg += `<rect x="${-half}" y="${-half}" width="${totalW + bw}" height="${totalH + bw}" rx="${s.borderRadius}" fill="${s.backgroundColor}" stroke="${s.borderColor}" stroke-width="${bw}"/>`
-  }
-  svg += `<g${fAttr}>${inner}</g>`
-  svg += '</svg>'
-  return svg
+/**
+ * The slots drawn. The first is `position`, or the lowest note when it is below; at position 1
+ * the diagram starts at the nut. Without `numSlots`, as many as the notes need, four at least.
+ */
+function slotRange(chord: BowedChord): { first: number; numSlots: number } {
+  const slots = chord.strings.flatMap(v => v ?? []).filter(v => v > 0)
+  const position = chord.position ?? 1
+  const first = position > 1 ? Math.min(position, ...slots) : 1
+  return { first, numSlots: chord.numSlots ?? Math.max(4, Math.max(0, ...slots) - first + 1) }
+}
+
+/** The label of a string: its open note, or the one played with `stringLabelMode: 'notes'`. */
+function stringLabel(chord: BowedChord, s: Required<StyleOptions>, i: number, slots: number[]): string {
+  const open = chord.tuning?.[i] ?? ''
+  if (s.stringLabelMode !== 'notes' || slots.length !== 1 || slots[0] < 0) return open
+  return noteAtFret(open, slots[0], s.preferFlats) || open
+}
+
+/** What a dot says: a degree, a note name or a finger number. */
+function dotText(chord: BowedChord, s: Required<StyleOptions>, i: number, slot: number): string {
+  const open = chord.tuning?.[i]
+  const label = !open ? ''
+    : s.showDegrees && chord.root ? degreeLabel(chord.root, noteAtFret(open, slot))
+    : s.showNoteNames ? noteAtFret(open, slot, s.preferFlats) : ''
+  if (label) return label
+  const finger = Array.isArray(chord.strings[i]) ? 0 : chord.fingers?.[i] ?? 0
+  return s.showFingerNumbers && finger > 0 ? String(finger) : ''
 }
 
 function renderBowedH(chord: BowedChord, s: Required<StyleOptions>): string {
   const p = s.diagramPadding
   const numStrings = chord.strings.length
-  const numSlots = chord.numSlots ?? 4
+  const { first, numSlots } = slotRange(chord)
   const position = chord.position ?? 1
   const showNut = position === 1
   const tuning = chord.tuning ?? []
@@ -51,19 +64,15 @@ function renderBowedH(chord: BowedChord, s: Required<StyleOptions>): string {
   let inner = ''
 
   // Chord name
-  inner += `<text x="${gridLeft + gridW / 2}" y="${s.chordNameY + p}" text-anchor="middle" font-family="${s.fontFamily}" font-size="${s.chordNameSize}" font-weight="bold" fill="${s.chordNameColor}">${chord.name}</text>`
+  inner += nameText(chord.name, gridLeft + gridW / 2, s.chordNameY + p, totalW, s)
 
   // String labels (right of strings)
   if (s.showStringLabels && tuning.length > 0) {
     const lx = gridLeft + gridW + s.dotRadius + s.stringLabelGap
     for (let i = 0; i < numStrings; i++) {
       if (!tuning[i]) continue
-      let label = tuning[i]
-      if (s.stringLabelMode === 'notes') {
-        const vals = stringArrays[i]
-        if (vals.length === 1 && vals[0] >= 0) label = noteAtFret(tuning[i], vals[0])
-      }
-      inner += `<text x="${lx}" y="${stringY(i)}" text-anchor="start" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.stringLabelSize}" fill="${s.stringLabelColor}">${label}</text>`
+      const label = stringLabel(chord, s, i, stringArrays[i])
+      inner += `<text x="${lx}" y="${stringY(i)}" text-anchor="start" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.stringLabelSize}" fill="${s.stringLabelColor}">${esc(label)}</text>`
     }
   }
 
@@ -85,7 +94,7 @@ function renderBowedH(chord: BowedChord, s: Required<StyleOptions>): string {
     inner += `<rect x="${padLeft}" y="${padTop - s.stringWidth / 2}" width="${s.nutWidth}" height="${gridH + s.stringWidth}" fill="${s.nutColor}"/>`
   } else {
     inner += `<line x1="${gridLeft}" y1="${padTop - 0.5}" x2="${gridLeft}" y2="${padTop + gridH + 0.5}" stroke="${s.fretColor}" stroke-width="${s.fretWidth}"/>`
-    inner += `<text x="${padLeft - s.dotRadius - 4}" y="${padTop + gridH / 2}" text-anchor="end" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.fretLabelSize}" fill="${s.fretLabelColor}">${position}</text>`
+    inner += `<text x="${padLeft - s.dotRadius - 4}" y="${padTop + gridH / 2}" text-anchor="end" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.fretLabelSize}" fill="${s.fretLabelColor}">${esc(first)}</text>`
   }
 
   // Slot ticks (top and bottom edges)
@@ -104,26 +113,18 @@ function renderBowedH(chord: BowedChord, s: Required<StyleOptions>): string {
 
   // Dots
   for (let i = 0; i < numStrings; i++) {
-    const isSingle = chord.strings[i] !== null && !Array.isArray(chord.strings[i])
     for (const slot of stringArrays[i]) {
-      if (slot <= 0 || slot > numSlots) continue
-      const cx = slotX(slot)
+      if (slot < first || slot >= first + numSlots) continue
+      const cx = slotX(slot - first + 1)
       const cy = stringY(i)
-      const fill = chord.colors?.[i] ?? s.dotColor
+      const fill = chord.colors?.[i] ? esc(chord.colors[i]) : s.dotColor
       inner += `<circle cx="${cx}" cy="${cy}" r="${s.dotRadius}" fill="${fill}"/>`
-      const deg = s.showDegrees && chord.root && tuning[i]
-        ? degreeLabel(chord.root, noteAtFret(tuning[i], slot))
-        : ''
-      if (deg) {
-        inner += `<text x="${cx}" y="${cy}" text-anchor="middle" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.fingerNumberSize}" fill="${s.dotTextColor}">${deg}</text>`
-      } else if (s.showFingerNumbers && isSingle && chord.fingers?.[i]) {
-        const finger = chord.fingers[i]!
-        if (finger > 0) inner += `<text x="${cx}" y="${cy}" text-anchor="middle" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.fingerNumberSize}" fill="${s.dotTextColor}">${finger}</text>`
-      }
+      const text = dotText(chord, s, i, slot)
+      if (text) inner += `<text x="${cx}" y="${cy}" text-anchor="middle" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.fingerNumberSize}" fill="${s.dotTextColor}">${esc(text)}</text>`
     }
   }
 
-  return svgWrap(totalW, totalH, s, inner)
+  return svgWrap(totalW, totalH, s, chord.name, inner)
 }
 
 /**
@@ -137,17 +138,17 @@ function renderBowedH(chord: BowedChord, s: Required<StyleOptions>): string {
  * @example
  * document.getElementById('diagram').innerHTML = renderBowed({
  *   name: 'G',
- *   strings: [0, 0, 1, null],   // G and D open, A finger 1, E not played
+ *   strings: [0, 0, 2, 3],   // G and D open, B on the A string, G on the E string
  *   tuning: ['G','D','A','E'],
  *   position: 1,
  * })
  */
 export function renderBowed(chord: BowedChord, style?: StyleOptions): string {
-  const s = { ...DEFAULT_STYLE, ...style }
+  const s = resolveStyle(style)
   if (s.orientation === 'horizontal') return renderBowedH(chord, s)
   const p = s.diagramPadding
   const numStrings = chord.strings.length
-  const numSlots = chord.numSlots ?? 4
+  const { first, numSlots } = slotRange(chord)
   const position = chord.position ?? 1
   const showNut = position === 1
   const tuning = chord.tuning ?? []
@@ -171,14 +172,14 @@ export function renderBowed(chord: BowedChord, style?: StyleOptions): string {
   const totalW = gridW + padLeft + padRight
   const totalH = padTop + indicatorH + topBarH + gridH + padBottom
 
-  const stringX = (i: number) => padLeft + i * s.stringSpacing
+  const stringX = (i: number) => padLeft + (s.leftHanded ? numStrings - 1 - i : i) * s.stringSpacing
   const gridTop = padTop + indicatorH + topBarH
   const slotY = (slot: number) => gridTop + slot * s.fretSpacing
 
   let inner = ''
 
   // Chord name
-  inner += `<text x="${padLeft + gridW / 2}" y="${s.chordNameY + p}" text-anchor="middle" font-family="${s.fontFamily}" font-size="${s.chordNameSize}" font-weight="bold" fill="${s.chordNameColor}">${chord.name}</text>`
+  inner += nameText(chord.name, padLeft + gridW / 2, s.chordNameY + p, totalW, s)
 
   // String labels
   if (s.showStringLabels && tuning.length > 0) {
@@ -187,12 +188,8 @@ export function renderBowed(chord: BowedChord, style?: StyleOptions): string {
       : gridTop + gridH + s.dotRadius + s.stringLabelGap + s.stringLabelSize
     for (let i = 0; i < numStrings; i++) {
       if (!tuning[i]) continue
-      let label = tuning[i]
-      if (s.stringLabelMode === 'notes') {
-        const vals = stringArrays[i]
-        if (vals.length === 1 && vals[0] >= 0) label = noteAtFret(tuning[i], vals[0])
-      }
-      inner += `<text x="${stringX(i)}" y="${labelY}" text-anchor="middle" font-family="${s.fontFamily}" font-size="${s.stringLabelSize}" fill="${s.stringLabelColor}">${label}</text>`
+      const label = stringLabel(chord, s, i, stringArrays[i])
+      inner += `<text x="${stringX(i)}" y="${labelY}" text-anchor="middle" font-family="${s.fontFamily}" font-size="${s.stringLabelSize}" fill="${s.stringLabelColor}">${esc(label)}</text>`
     }
   }
 
@@ -214,7 +211,7 @@ export function renderBowed(chord: BowedChord, style?: StyleOptions): string {
     inner += `<rect x="${padLeft - s.stringWidth/2}" y="${padTop + indicatorH}" width="${gridW + s.stringWidth}" height="${s.nutWidth}" fill="${s.nutColor}"/>`
   } else {
     inner += `<line x1="${padLeft - 0.5}" y1="${gridTop}" x2="${padLeft + gridW + 0.5}" y2="${gridTop}" stroke="${s.fretColor}" stroke-width="${s.fretWidth}"/>`
-    inner += `<text x="${padLeft - s.dotRadius - 4}" y="${gridTop}" text-anchor="end" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.fretLabelSize}" fill="${s.fretLabelColor}">${position}</text>`
+    inner += `<text x="${padLeft - s.dotRadius - 4}" y="${slotY(1)}" text-anchor="end" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.fretLabelSize}" fill="${s.fretLabelColor}">${esc(first)}</text>`
   }
 
   // Slot ticks — short marks at the edges only (no physical frets on bowed instruments)
@@ -233,24 +230,16 @@ export function renderBowed(chord: BowedChord, style?: StyleOptions): string {
 
   // Dots
   for (let i = 0; i < numStrings; i++) {
-    const isSingle = chord.strings[i] !== null && !Array.isArray(chord.strings[i])
     for (const slot of stringArrays[i]) {
-      if (slot <= 0 || slot > numSlots) continue
+      if (slot < first || slot >= first + numSlots) continue
       const cx = stringX(i)
-      const cy = slotY(slot)
-      const fill = chord.colors?.[i] ?? s.dotColor
+      const cy = slotY(slot - first + 1)
+      const fill = chord.colors?.[i] ? esc(chord.colors[i]) : s.dotColor
       inner += `<circle cx="${cx}" cy="${cy}" r="${s.dotRadius}" fill="${fill}"/>`
-      const deg = s.showDegrees && chord.root && tuning[i]
-        ? degreeLabel(chord.root, noteAtFret(tuning[i], slot))
-        : ''
-      if (deg) {
-        inner += `<text x="${cx}" y="${cy}" text-anchor="middle" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.fingerNumberSize}" fill="${s.dotTextColor}">${deg}</text>`
-      } else if (s.showFingerNumbers && isSingle && chord.fingers?.[i]) {
-        const finger = chord.fingers[i]!
-        if (finger > 0) inner += `<text x="${cx}" y="${cy}" text-anchor="middle" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.fingerNumberSize}" fill="${s.dotTextColor}">${finger}</text>`
-      }
+      const text = dotText(chord, s, i, slot)
+      if (text) inner += `<text x="${cx}" y="${cy}" text-anchor="middle" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.fingerNumberSize}" fill="${s.dotTextColor}">${esc(text)}</text>`
     }
   }
 
-  return svgWrap(totalW, totalH, s, inner)
+  return svgWrap(totalW, totalH, s, chord.name, inner)
 }

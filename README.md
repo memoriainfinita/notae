@@ -1,15 +1,15 @@
 # notae
 
-[![jsDelivr](https://img.shields.io/badge/CDN-jsDelivr-orange)](https://cdn.jsdelivr.net/gh/memoriainfinita/notae@master/dist/notae.js)
+[![jsDelivr](https://img.shields.io/badge/CDN-jsDelivr-orange)](https://cdn.jsdelivr.net/gh/memoriainfinita/notae@v0.2.0/dist/notae.js)
 [![Live demo](https://img.shields.io/badge/demo-GitHub%20Pages-blue)](https://memoriainfinita.github.io/notae/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-SVG chord and scale diagram renderer for fretted, keyboard, and bowed instruments.
-Zero runtime dependencies. 23 kb compiled bundle.
+SVG chord and scale diagram renderer for fretted, keyboard, and bowed instruments, and for isomorphic hex grids.
+Zero runtime dependencies. 24 kb compiled bundle.
 
 **[Live demo](https://memoriainfinita.github.io/notae/)** · **[Playground](https://memoriainfinita.github.io/notae/playground.html)**
 
-![Diagrams rendered by notae: barre and scale shapes on fretboards, banjo, bass and 7-string, chords and scales on piano, and positions on bowed strings](docs/notae-demo.png)
+![Diagrams rendered by notae: barre and scale shapes on fretboards, banjo, bass and 7-string, chords and scales on piano, positions on bowed strings, and hex grids](docs/notae-demo.png)
 
 ---
 
@@ -17,6 +17,8 @@ Zero runtime dependencies. 23 kb compiled bundle.
 
 notae renders publication-quality SVG diagrams directly from a chord or scale description.
 No canvas, no DOM manipulation, no dependencies — just a function that returns an SVG string.
+
+Names, labels and colours are escaped, so the string is safe to put in the page with `innerHTML` whatever they hold. A diagram with a name is an image called by it for screen readers.
 
 ```javascript
 // Guitar — barre chord with finger numbers
@@ -62,13 +64,15 @@ Notae.renderBowed({
 
 **Browser — CDN (jsDelivr)**
 ```html
-<script src="https://cdn.jsdelivr.net/gh/memoriainfinita/notae@master/dist/notae.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/memoriainfinita/notae@v0.2.0/dist/notae.js"></script>
 ```
+
+Pin a version, as above. `@master` changes with every push, and browsers may keep the old file for a week.
 
 **Build from source**
 ```bash
 pnpm install
-pnpm run build:lib   # src/index.ts → dist/notae.js (IIFE, global Notae)
+pnpm run build:lib   # src/index.ts → dist/notae.js (IIFE, global Notae), copied to docs/
 pnpm run dev         # watch mode for the demo
 ```
 
@@ -133,13 +137,15 @@ renderFretboard({
 | `frets` | `(number \| number[])[]` | Fret per string; -1 = muted, 0 = open. Array for multiple notes (scales). |
 | `fingers?` | `number[]` | Finger number per string (0 = none) |
 | `barres?` | `{ fret, startString, endString }[]` | Barre indicators. Strings are 1-indexed from low. |
-| `tuning?` | `string[]` | Open-string names, used as labels |
-| `baseFret?` | `number` | First fret shown — triggers fret label |
-| `stringOffset?` | `number[]` | Fret where each string starts (banjo drone) |
+| `tuning?` | `string[]` | Open-string names, used as labels and to name the notes. An octave (`E2`) is allowed |
+| `baseFret?` | `number` | First fret shown — triggers fret label. Without it, 1, or the lowest fretted note when the chord does not fit from the nut |
+| `stringOffset?` | `number[]` | Fret where each string starts (banjo drone). Its frets count from the nut: the string is open at its own offset |
 | `root?` | `string` | Root note — enables `showDegrees` |
 | `colors?` | `(string \| null)[]` | Per-string dot color override |
 | `dotColors?` | `(string \| null)[][]` | Per-dot color, parallel to each string's frets; wins over `colors` |
 | `dotLabels?` | `(string \| null)[][]` | Per-dot text, parallel to each string's frets; wins over degrees, names and fingers (`''` = none) |
+
+Without `numFrets` in the style, the diagram has 5 frets, or as many as the notes need. With it, frets beyond are not drawn.
 
 ---
 
@@ -171,7 +177,7 @@ renderPiano({
 // Per-key colors with scale degrees
 renderPiano({
   name: 'F# harmonic minor',
-  keys: ['F#3', 'G#3', 'A3', 'B3', 'C#4', 'D4', 'F4', 'F#4'],
+  keys: ['F#3', 'G#3', 'A3', 'B3', 'C#4', 'D4', 'E#4', 'F#4'],
   colors: ['#cc2244', null, '#4466cc', null, '#5aaa5a', null, null, '#cc2244'],
   root: 'F#',
 }, { showDegrees: true })
@@ -185,8 +191,10 @@ renderPiano({
 | `keys` | `string[]` | Active keys, e.g. `'C4'`, `'Bb3'`, `'F#5'` |
 | `fingers?` | `number[]` | Finger number per key |
 | `root?` | `string` | Root note — enables `showDegrees` |
-| `range?` | `{ from: string, to: string }` | Visible range of the keyboard |
+| `range?` | `{ from: string, to: string }` | Visible range of the keyboard; keys outside are not drawn. Without it, C3–B4 and as many octaves more as the keys need |
 | `colors?` | `(string \| null)[]` | Per-key color override |
+
+With `showDegrees`, degrees follow the spelling: over C, `F#` is #4 and `Gb` is b5.
 
 Every key `<rect>` carries `data-note` (e.g. `data-note="C#4"`, sharp spelling), so a host can attach click handlers without depending on render order.
 
@@ -216,10 +224,10 @@ renderBowed({
 // Position chord, horizontal layout
 renderBowed({
   name: 'D',
-  strings: [3, 2, 1, null],
-  fingers: [3, 2, 1, null],
+  strings: [7, 7, 9, 5],
+  fingers: [2, 2, 3, 1],
   tuning: ['G', 'D', 'A', 'E'],
-  position: 3,
+  position: 5,
 }, { orientation: 'horizontal' })
 ```
 
@@ -231,9 +239,51 @@ renderBowed({
 | `strings` | `(number \| number[] \| null)[]` | Slot per string (semitones from open). null = not played. |
 | `fingers?` | `(number \| null)[]` | Finger number per string |
 | `tuning?` | `string[]` | Open-string names |
-| `position?` | `number` | Position indicator shown left of diagram |
-| `numSlots?` | `number` | Number of slots to display (default: 4) |
+| `position?` | `number` | Slot where the drawing starts, written beside it (default: 1, at the nut) |
+| `numSlots?` | `number` | Number of slots to display (default: 4, or as many as the notes need) |
 | `root?` | `string` | Root note — enables `showDegrees` |
+
+---
+
+### Isomorphic hex grid
+
+A grid of hexagons where a chord has the same shape in every key.
+
+![Hex grid examples: a C major triad on a harmonic table and the C major scale on a Wicki-Hayden layout](docs/notae-hexgrid.png)
+
+```typescript
+hexGrid(options: HexGridOptions): HexGrid
+renderHexGrid(grid: HexGrid, chord?: HexChord, style?: StyleOptions): string
+```
+
+```typescript
+// C major triad on a harmonic table, its notes joined
+const grid = hexGrid({ layout: 'harmonic', width: 600, height: 400, cellSize: 24, orientation: 'columns' })
+const lit = { fill: '#5aaa5a', text: '#ffffff' }
+renderHexGrid(grid, { notes: { 60: lit, 64: lit, 67: lit }, links: [60, 64, 67] })
+```
+
+`hexGrid` fills `width` × `height` with whole cells and gives each its place and its MIDI note; `renderHexGrid` draws them.
+
+**`HexGridOptions`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `layout` | `string \| { right, upRight }` | `'harmonic'`, `'wicki'`, `'gerhard'`, `'janko'`, or the semitones one step right and one step up-right |
+| `width`, `height` | `number` | Area to fill (px) |
+| `cellSize` | `number` | Hexagon radius, centre to corner (px) |
+| `center?` | `number` | MIDI note of the centre cell (default: 60) |
+| `orientation?` | `'rows' \| 'columns'` | Pointy-top rows (default), or columns: the layout turned a quarter left |
+
+**`HexChord`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `classes?` | `(HexKeyStyle \| null)[]` | Style by pitch class, 0 = C |
+| `notes?` | `Record<number, HexKeyStyle>` | Style by MIDI note; wins over `classes` |
+| `links?` | `number[]` | MIDI notes joined by a line where they are neighbours |
+
+`HexKeyStyle` is `{ fill?, text?, stroke?, label?, bold? }`. Every cell carries `data-midi`, for the host's clicks.
 
 ---
 
@@ -256,16 +306,16 @@ renderFretboard(chord, {
   dotRadius: 9,
   stringSpacing: 19,
   fretSpacing: 23,
-  numFrets: 5,
+  numFrets: 5,                // omit it to get as many as the notes need
   nutWidth: 4,
 
   // Layout
   orientation: 'vertical',    // 'vertical' | 'horizontal'
   leftHanded: false,
   showFingerNumbers: true,
-  showOpenNotes: false,       // fretboard: a 0 among a string's frets drawn as the open ring
+  showOpenNotes: true,        // fretboard: a 0 among a string's frets drawn as the open ring
   showDegrees: false,         // requires chord.root
-  showNoteNames: false,       // fretboard: note name on each dot (showDegrees wins)
+  showNoteNames: false,       // fretboard and bowed: note name on each dot (showDegrees wins)
   preferFlats: false,         // spell note names with flats (Bb, not A#)
   showStringLabels: true,
   stringLabelMode: 'tuning',  // 'tuning' | 'notes'
@@ -281,6 +331,15 @@ renderFretboard(chord, {
   shadowColor: '#000000',
   shadowX: 2, shadowY: 3, shadowBlur: 2, shadowOpacity: 0.25,
   glowColor: '#5aaa5a', glowBlur: 2.5, glowOpacity: 0.8,
+
+  // Hex grid
+  hexCellColor: '#e8e8e8',
+  hexTextColor: '#555555',
+  hexGap: 3,
+  hexLabelSize: 0,            // 0 = from the cell size
+  hexStrokeWidth: 1.5,
+  hexLinkColor: '#333333',
+  hexLinkWidth: 0,            // 0 = from the cell size
 
   // Box
   backgroundColor: 'transparent',
@@ -301,7 +360,7 @@ notae pairs with [UMT](https://github.com/memoriainfinita/UMT) for music theory 
 UMT generates the note data; notae renders the diagram.
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/memoriainfinita/notae@master/dist/notae.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/memoriainfinita/notae@v0.2.0/dist/notae.js"></script>
 <script src="https://cdn.jsdelivr.net/gh/memoriainfinita/UMT@v0.5.0/dist/umt.js"></script>
 <script>
   // Chord → piano
@@ -318,8 +377,7 @@ UMT generates the note data; notae renders the diagram.
   const boxes = UMT.getFretboardScalePositions(scale, UMT.GUITAR_STANDARD);
   boxes.slice(0, 5).forEach((box, i) => {
     document.getElementById('box-' + i).innerHTML = Notae.renderFretboard(
-      { name: 'D dorian', ...box },
-      { numFrets: 4 }
+      { name: 'D dorian', ...box }
     );
   });
 </script>
@@ -330,7 +388,8 @@ UMT generates the note data; notae renders the diagram.
 ## Tests
 
 ```bash
-pnpm test   # 70 unit tests via vitest (fretboard, piano, bowed)
+pnpm test   # the renderers, with vitest
+PLAYWRIGHT=file:///path/to/playwright/index.mjs node --test tests/site.test.mjs    # the site, in Firefox; BROWSER=chrome for Chrome
 ```
 
 ---

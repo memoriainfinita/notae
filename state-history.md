@@ -4,6 +4,11 @@ Lo que salió de `state.md`. Se escribe solo si explica por qué las cosas son c
 
 Más reciente arriba. Las entradas hasta 2026-09-25 se copiaron tal cual del `History` de `state.md`; algunas de mayo están fuera de orden, como estaban.
 
+### 2026-12-25 — Auditoría: diagramas incompletos o equivocados
+
+**Qué cambió:** las cuerdas al aire de una escala se dibujan por defecto; el mástil, la cuerda frotada y el piano crecen hasta mostrar todas las notas; `strings` en cuerda frotada cuenta siempre desde la cuerda al aire; los grados del piano siguen la nota escrita; la web deja de cargar `@master`.
+**Por qué:** las notas que no cabían desaparecían sin aviso, y una afinación como `E2` se leía como Do. Con `@master`, cada push cambiaba los diagramas de cualquiera y la propia web podía servir la versión anterior durante días.
+
 ### 2026-10-12 — renderWind fuera del TODO
 
 **Qué cambió:** el TODO decía "renderWind — descartado por ahora"; sale de la lista.

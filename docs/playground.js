@@ -72,6 +72,7 @@
       const up = document.createElement('button');
       up.className = 'string-pin-btn';
       up.textContent = '▲';
+      up.setAttribute('aria-label', 'String ' + (i + 1) + ', a semitone up');
       up.addEventListener('click', function () {
         currentTuning[i] += 1;
         updatePin(noteEl, i);
@@ -85,6 +86,7 @@
       const down = document.createElement('button');
       down.className = 'string-pin-btn';
       down.textContent = '▼';
+      down.setAttribute('aria-label', 'String ' + (i + 1) + ', a semitone down');
       down.addEventListener('click', function () {
         currentTuning[i] -= 1;
         updatePin(noteEl, i);
@@ -134,18 +136,26 @@
     return voicings[voicings.length - 1];
   }
 
-  // UMT piano range helper
-  const BLACK_SEMI = new Set([1, 3, 6, 8, 10]);
-  function isBlack(note) {
-    return BLACK_SEMI.has(((57 + note.stepsFromBase) % 12 + 12) % 12);
+  // "C major" is a scale and "Cmaj7" a chord. UMT reads the first as a chord too, so a symbol
+  // with a space is tried as a scale before
+  function parseSymbol(symbol) {
+    const readers = [
+      function () { return { parsed: UMT.parseChordSymbol(symbol), isScale: false }; },
+      function () { return { parsed: UMT.parseScaleSymbol(symbol), isScale: true }; },
+    ];
+    if (/\s/.test(symbol)) readers.reverse();
+    try { return readers[0](); } catch (_) { return readers[1](); }
   }
-  function umtRange(notes) {
-    const first = notes[0];
-    const last = notes[notes.length - 1];
-    return {
-      from: isBlack(first) ? first.transpose(-1).name : first.name,
-      to: isBlack(last) ? last.transpose(1).name : last.name,
-    };
+
+  // A banjo's fifth string starts at a peg on the fifth fret. UMT counts its frets from there and
+  // notae from the nut, like the other strings
+  const BANJO_PEGS = [5, 0, 0, 0, 0];
+  function fromNut(fret) { return fret < 0 ? fret : fret + BANJO_PEGS[0]; }
+  function banjoFrets(frets) {
+    const drone = Array.isArray(frets[0])
+      ? frets[0].map(fromNut).filter(function (f) { return f <= 12; }) // as far as the scale goes on the others
+      : fromNut(frets[0]);
+    return [drone].concat(frets.slice(1));
   }
 
   // Theme style
@@ -186,7 +196,8 @@
     if (vb('leftHanded')) opts.leftHanded = true;
 
     // Fretboard
-    if (vi('numFrets') !== 5) opts.numFrets = vi('numFrets');
+    if (vi('numFrets') > 0) opts.numFrets = vi('numFrets');
+    if (!vb('showOpenNotes')) opts.showOpenNotes = false;
     if (vf('stringSpacing') !== 19) opts.stringSpacing = vf('stringSpacing');
     if (vf('fretSpacing') !== 23) opts.fretSpacing = vf('fretSpacing');
     if (vf('dotRadius') !== 9) opts.dotRadius = vf('dotRadius');
@@ -269,7 +280,6 @@
     if (vf('glowBlur') !== 2.5) opts.glowBlur = vf('glowBlur');
     if (vf('glowOpacity') !== 0.8) opts.glowOpacity = vf('glowOpacity');
 
-    // Merge theme overrides
     return opts;
   }
 
@@ -305,28 +315,19 @@
 
     try {
       const styleOpts = getStyleOptions();
-      let parsed = null;
-      let isScale = false;
-
-      try {
-        parsed = UMT.parseChordSymbol(symbol.trim());
-      } catch (_) {
-        parsed = UMT.parseScaleSymbol(symbol.trim());
-        isScale = true;
-      }
+      const { parsed, isScale } = parseSymbol(symbol.trim());
 
       const rootName = parsed.getNotes()[0]?.name.replace(/\d+$/, '') ?? '';
-      const opts = Object.assign({}, styleOpts, themeStyle());
+      const opts = Object.assign({}, themeStyle(), styleOpts); // a colour chosen here wins over the theme's
       const codeOpts = styleOpts;
 
       const minFret = parseInt(chordPositionEl.value);
-      positionGroup.style.display = (renderer === 'fretboard' && !isScale) ? '' : 'none';
+      positionGroup.style.display = (renderer !== 'piano' && !isScale) ? '' : 'none';
 
       if (renderer === 'piano') {
         const notes = parsed.getNotes();
         const keys = notes.map(function (n) { return n.name; });
-        const range = umtRange(notes);
-        const chordData = { name: symbol.trim(), keys: keys, root: rootName, range: range };
+        const chordData = { name: symbol.trim(), keys: keys, root: rootName };
         diagramEl.innerHTML = Notae.renderPiano(chordData, opts);
         codeEl.textContent = fmtCode('renderPiano', chordData, codeOpts);
       } else if (renderer === 'bowed' || isBowedTuning(tuningKey)) {
@@ -366,13 +367,13 @@
           return;
         }
         const tuning = currentTuning;
-        const banjoOffset = tuningKey === 'banjo' ? [5, 0, 0, 0, 0] : null;
+        const isBanjo = tuningKey === 'banjo';
         const numStrings = tuning.length;
         if (isScale) {
           const full = UMT.getFretboardScale(parsed, tuning);
           const scaleData = Object.assign({ name: symbol.trim() }, full);
           scaleData.frets = scaleData.frets.slice(0, numStrings);
-          if (banjoOffset) scaleData.stringOffset = banjoOffset;
+          if (isBanjo) Object.assign(scaleData, { frets: banjoFrets(scaleData.frets), stringOffset: BANJO_PEGS });
           diagramEl.innerHTML = Notae.renderFretboard(scaleData, opts);
           codeEl.textContent = fmtCode('renderFretboard', scaleData, codeOpts);
         } else {
@@ -380,14 +381,16 @@
             showError('Chord voicings are not available for more than ' + MAX_STRINGS_VOICING + ' strings. Try a scale instead: C major, D dorian...');
             return;
           }
-          const voicings = UMT.getFretboardVoicings(parsed, tuning);
+          let voicings = UMT.getFretboardVoicings(parsed, tuning);
+          // The fifth string of a banjo is a drone: it sounds open or not at all
+          if (isBanjo) voicings = voicings.filter(function (v) { return v.frets[0] <= 0; });
           if (!voicings || voicings.length === 0) {
             showError('No chord shapes found for this tuning. Try a scale instead: C major, D dorian, F# blues...');
             return;
           }
           const chordData = Object.assign({ name: symbol.trim() }, voicingAtPosition(voicings, minFret));
           chordData.frets = chordData.frets.slice(0, numStrings);
-          if (banjoOffset) chordData.stringOffset = banjoOffset;
+          if (isBanjo) Object.assign(chordData, { frets: banjoFrets(chordData.frets), stringOffset: BANJO_PEGS });
           diagramEl.innerHTML = Notae.renderFretboard(chordData, opts);
           codeEl.textContent = fmtCode('renderFretboard', chordData, codeOpts);
         }
@@ -471,6 +474,15 @@
     return Array.from(getFretboardTuning(key));
   }
 
+  const customTuningError = document.getElementById('custom-tuning-error');
+  function showTuningError(text) {
+    const wrong = text.trim().split(/\s+/).filter(function (n) { return n && noteToSemitone(n) === null; });
+    customTuningError.hidden = wrong.length === 0;
+    customTuningError.textContent = wrong.length
+      ? 'Not a note with its octave: ' + wrong.join(', ') + '. The diagram keeps the tuning before.' : '';
+    customTuningInput.setAttribute('aria-invalid', String(wrong.length > 0));
+  }
+
   function updateTuningOptions(renderer) {
     const opts = renderer === 'bowed' ? BOWED_OPTIONS : FRETBOARD_OPTIONS;
     tuningSelect.innerHTML = opts.map(function (o) {
@@ -481,6 +493,7 @@
     stringTunerEl.style.display = hide ? 'none' : '';
     customTuningInput.style.display = 'none';
     customTuningPresets.style.display = 'none';
+    showTuningError('');
     if (!hide) buildStringTuner(tuningFromKey(opts[0].value, renderer));
   }
 
@@ -498,12 +511,14 @@
     const isCustom = this.value === 'custom';
     customTuningInput.style.display = isCustom ? '' : 'none';
     customTuningPresets.style.display = isCustom ? '' : 'none';
+    showTuningError(isCustom ? customTuningInput.value : '');
     if (!isCustom) buildStringTuner(tuningFromKey(this.value, rendererSelect.value));
     render(symbolInput.value);
   });
 
   customTuningInput.addEventListener('input', function () {
     const parsed = parseCustomTuning(this.value);
+    showTuningError(this.value);
     if (parsed) buildStringTuner(parsed);
     render(symbolInput.value);
   });
@@ -511,7 +526,7 @@
   // All other input changes trigger re-render
   [
     // Checkboxes
-    'showFingerNumbers', 'showDegrees', 'leftHanded', 'showStringLabels', 'showPianoNoteLabels',
+    'showFingerNumbers', 'showDegrees', 'leftHanded', 'showOpenNotes', 'showStringLabels', 'showPianoNoteLabels',
     // Selects
     'orientation', 'filterStyle', 'stringLabelMode', 'stringLabelPosition',
     'pianoNoteLabelPosition',
@@ -554,11 +569,13 @@
       const tabName = this.dataset.tab;
       document.querySelectorAll('.tweaks-tab').forEach(function (t) {
         t.classList.remove('active');
+        t.setAttribute('aria-pressed', 'false');
       });
       document.querySelectorAll('.tweaks-content').forEach(function (content) {
         content.classList.remove('active');
       });
       this.classList.add('active');
+      this.setAttribute('aria-pressed', 'true');
       document.getElementById('tweaks-' + tabName).classList.add('active');
     });
   });

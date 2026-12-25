@@ -1,5 +1,6 @@
-import { HexGrid, HexGridOptions, HexCell, HexChord, HexKeyStyle, HexLayout, StyleOptions, DEFAULT_STYLE } from './types'
+import { HexGrid, HexGridOptions, HexCell, HexChord, HexKeyStyle, HexLayout, StyleOptions } from './types'
 import { CHROMATIC, CHROMATIC_FLAT } from './utils'
+import { esc, resolveStyle } from './svg'
 
 /**
  * Named isomorphic layouts, as the interval (semitones) one step to the right and one step
@@ -17,6 +18,12 @@ export const HEX_LAYOUTS: Record<string, HexLayout> = {
   janko: { right: 2, upRight: 1 },
 }
 
+function namedLayout(name: string): HexLayout {
+  if (Object.prototype.hasOwnProperty.call(HEX_LAYOUTS, name)) return HEX_LAYOUTS[name]
+  console.warn(`notae: no hex layout is called "${name}", drawing "harmonic". There are ${Object.keys(HEX_LAYOUTS).join(', ')}.`)
+  return HEX_LAYOUTS.harmonic
+}
+
 /**
  * Lays out an isomorphic grid of hexagons that fills `width` × `height`: the cell at the
  * centre plays `center` (MIDI, default 60), every other cell follows from the layout's two
@@ -26,7 +33,7 @@ export const HEX_LAYOUTS: Record<string, HexLayout> = {
  * const grid = hexGrid({ layout: 'harmonic', width: 600, height: 400, cellSize: 24, orientation: 'columns' })
  */
 export function hexGrid(opts: HexGridOptions): HexGrid {
-  const layout = typeof opts.layout === 'string' ? HEX_LAYOUTS[opts.layout] ?? HEX_LAYOUTS.harmonic : opts.layout
+  const layout = typeof opts.layout === 'string' ? namedLayout(opts.layout) : opts.layout
   const { width, height } = opts
   const s = opts.cellSize
   const center = opts.center ?? 60
@@ -39,7 +46,7 @@ export function hexGrid(opts: HexGridOptions): HexGrid {
   const cx = width / 2, cy = height / 2
   const n = Math.ceil((width + height) / (w / 2)) + 2
   const cells: HexCell[] = []
-  for (let q = -n; q <= n; q++) for (let p = -n; p <= n; p++) {
+  if (Number.isFinite(n)) for (let q = -n; q <= n; q++) for (let p = -n; p <= n; p++) {
     const x = cx + q * R.x + p * U.x, y = cy + q * R.y + p * U.y
     if (x - halfW < -0.01 || x + halfW > width + 0.01 || y - halfH < -0.01 || y + halfH > height + 0.01) continue
     const note = center + q * layout.right + p * layout.upRight
@@ -59,8 +66,6 @@ function hexPoints(x: number, y: number, r: number, columns: boolean): string {
   return pts.join(' ')
 }
 
-const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
 /**
  * Renders a grid from `hexGrid` as an SVG string. Each cell is coloured and labelled from
  * `chord.notes` (by MIDI note), then `chord.classes` (by pitch class), then the style; the
@@ -71,7 +76,7 @@ const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
  * renderHexGrid(grid, { notes: { 60: { fill: '#5aaa5a' } }, links: [60, 64, 67] })
  */
 export function renderHexGrid(grid: HexGrid, chord: HexChord = {}, style?: StyleOptions): string {
-  const s = { ...DEFAULT_STYLE, ...style }
+  const s = resolveStyle(style)
   const columns = grid.orientation === 'columns'
   const r = grid.cellSize - s.hexGap / 2
   const fontSize = s.hexLabelSize || Math.max(7, Math.round(grid.cellSize * 0.4))
@@ -81,10 +86,10 @@ export function renderHexGrid(grid: HexGrid, chord: HexChord = {}, style?: Style
   let cells = '', labels = ''
   for (const c of grid.cells) {
     const k = keyStyle(c.note)
-    const stroke = k.stroke ? ` stroke="${k.stroke}" stroke-width="${s.hexStrokeWidth}"` : ''
-    cells += `<polygon data-midi="${c.note}" points="${hexPoints(c.x, c.y, k.stroke ? r - s.hexStrokeWidth / 2 : r, columns)}" fill="${k.fill ?? s.hexCellColor}"${stroke}/>`
+    const stroke = k.stroke ? ` stroke="${esc(k.stroke)}" stroke-width="${s.hexStrokeWidth}"` : ''
+    cells += `<polygon data-midi="${c.note}" points="${hexPoints(c.x, c.y, k.stroke ? r - s.hexStrokeWidth / 2 : r, columns)}" fill="${k.fill ? esc(k.fill) : s.hexCellColor}"${stroke}/>`
     const label = k.label ?? names[c.note % 12]
-    if (label) labels += `<text x="${+c.x.toFixed(2)}" y="${+c.y.toFixed(2)}" dy="0.35em" text-anchor="middle" font-family="${s.fontFamily}" font-size="${fontSize}"${k.bold ? ' font-weight="600"' : ''} fill="${k.text ?? s.hexTextColor}" pointer-events="none">${esc(label)}</text>`
+    if (label) labels += `<text x="${+c.x.toFixed(2)}" y="${+c.y.toFixed(2)}" dy="0.35em" text-anchor="middle" font-family="${s.fontFamily}" font-size="${fontSize}"${k.bold ? ' font-weight="600"' : ''} fill="${k.text ? esc(k.text) : s.hexTextColor}" pointer-events="none">${esc(label)}</text>`
   }
 
   let path = ''

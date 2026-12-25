@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>notae -Playground</title>
+  <title>notae - Playground</title>
   <link rel="stylesheet" href="style.css">
   <style>
     .example-chips {
@@ -129,12 +129,21 @@
       margin: 0 auto;
     }
 
+    .field-error {
+      font-size: 12px;
+      color: #c33;
+    }
+    [data-theme="dark"] .field-error { color: #f77; }
+
     @media (max-width: 1024px) {
       .playground-container {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
+      /* What is being drawn stays in sight above its controls */
+      .output-section { order: -1; }
     }
 
+    .controls-section, .output-section { min-width: 0; }
     .controls-section {
       display: flex;
       flex-direction: column;
@@ -252,7 +261,7 @@
     .tweak-item {
       margin-bottom: 14px;
       display: grid;
-      grid-template-columns: 120px 1fr;
+      grid-template-columns: 120px minmax(0, 1fr);
       gap: 10px;
       align-items: center;
     }
@@ -373,7 +382,7 @@
 
     #diagram {
       display: flex;
-      justify-content: center;
+      justify-content: safe center;
       align-items: center;
     }
 
@@ -447,6 +456,16 @@
       background: #3a1a1a;
       color: #f77;
     }
+
+    @media (max-width: 640px) {
+      .playground-container { padding: 16px; }
+      .input-row { grid-template-columns: minmax(0, 1fr); }
+      .tweaks-tabs { overflow-x: auto; }
+      .tweaks-tab { flex: 1 0 auto; }
+      .tweaks-content.active.tweaks-colors-grid { grid-template-columns: minmax(0, 1fr); }
+      .tweak-control input[type="range"] { min-width: 0; }
+      .diagram-wrap { min-height: 0; }
+    }
   </style>
 </head>
 <body>
@@ -466,7 +485,7 @@
   <div class="controls-section">
     <div class="input-row">
       <div class="input-group">
-        <label>Chord or scale</label>
+        <label for="symbol-input">Chord or scale</label>
         <input
           type="text"
           id="symbol-input"
@@ -485,7 +504,7 @@
         </div>
       </div>
       <div class="input-group">
-        <label>Renderer</label>
+        <label for="renderer-select">Renderer</label>
         <select id="renderer-select">
           <option value="fretboard">Fretboard</option>
           <option value="piano">Piano</option>
@@ -493,15 +512,16 @@
         </select>
       </div>
       <div class="input-group">
-        <label>Tuning</label>
+        <label for="tuning-select">Tuning</label>
         <div class="tuning-row">
           <select id="tuning-select"></select>
           <div id="position-group" class="position-inline" style="display:none">
-            <input type="range" id="chord-position" min="1" max="12" value="1">
+            <input type="range" id="chord-position" aria-label="Lowest fret of the chord" min="1" max="12" value="1">
             <span id="chord-position-label">1</span>
           </div>
         </div>
-        <input type="text" id="custom-tuning-input" placeholder="e.g. G3 D4 A4 E5  (max 12 strings)" autocomplete="off" style="display:none;margin-top:4px;">
+        <input type="text" id="custom-tuning-input" aria-label="Custom tuning, lowest string first" aria-describedby="custom-tuning-error" placeholder="e.g. G3 D4 A4 E5  (max 12 strings)" autocomplete="off" style="display:none;margin-top:4px;">
+        <div id="custom-tuning-error" class="field-error" role="alert" hidden></div>
         <div id="custom-tuning-presets" class="example-chips" style="display:none;margin-top:4px;">
           <button class="example-chip" data-tuning="D3">Monochord (1)</button>
           <button class="example-chip" data-tuning="G3 D4">Cigar box (2)</button>
@@ -516,18 +536,18 @@
     </div>
 
     <div class="tweaks-panel">
-      <div class="tweaks-tabs">
-        <button class="tweaks-tab active" data-tab="general">General</button>
-        <button class="tweaks-tab" data-tab="fretboard">Fretboard</button>
-        <button class="tweaks-tab" data-tab="piano">Piano</button>
-        <button class="tweaks-tab" data-tab="colors">Colors</button>
-        <button class="tweaks-tab" data-tab="box">Box</button>
-        <button class="tweaks-tab" data-tab="filter">Filter</button>
+      <div class="tweaks-tabs" role="group" aria-label="Style options">
+        <button class="tweaks-tab active" aria-pressed="true" data-tab="general">General</button>
+        <button class="tweaks-tab" aria-pressed="false" data-tab="fretboard">Fretboard</button>
+        <button class="tweaks-tab" aria-pressed="false" data-tab="piano">Piano</button>
+        <button class="tweaks-tab" aria-pressed="false" data-tab="colors">Colors</button>
+        <button class="tweaks-tab" aria-pressed="false" data-tab="box">Box</button>
+        <button class="tweaks-tab" aria-pressed="false" data-tab="filter">Filter</button>
       </div>
 
       <div id="tweaks-general" class="tweaks-content active">
         <div class="tweak-item">
-          <label class="tweak-label">Orientation</label>
+          <label class="tweak-label" for="orientation">Orientation</label>
           <div class="tweak-control">
             <select id="orientation">
               <option value="vertical">Vertical</option>
@@ -536,155 +556,159 @@
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Chord name size</label>
+          <label class="tweak-label" for="chordNameSize">Chord name size</label>
           <div class="tweak-control">
             <input type="range" id="chordNameSize" min="10" max="30" value="17">
-            <input type="number" id="chordNameSize-num" min="10" max="30" value="17">
+            <input type="number" id="chordNameSize-num" aria-label="Chord name size" min="10" max="30" value="17">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Chord name Y</label>
+          <label class="tweak-label" for="chordNameY">Chord name Y</label>
           <div class="tweak-control">
             <input type="range" id="chordNameY" min="15" max="45" value="30">
-            <input type="number" id="chordNameY-num" min="15" max="45" value="30">
+            <input type="number" id="chordNameY-num" aria-label="Chord name Y" min="15" max="45" value="30">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Chord name gap (vertical)</label>
+          <label class="tweak-label" for="chordNameGap">Chord name gap (vertical)</label>
           <div class="tweak-control">
             <input type="range" id="chordNameGap" min="0" max="30" value="11">
-            <input type="number" id="chordNameGap-num" min="0" max="30" value="11">
+            <input type="number" id="chordNameGap-num" aria-label="Chord name gap (vertical)" min="0" max="30" value="11">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Chord name gap (horizontal)</label>
+          <label class="tweak-label" for="chordNameGapH">Chord name gap (horizontal)</label>
           <div class="tweak-control">
             <input type="range" id="chordNameGapH" min="0" max="50" value="32">
-            <input type="number" id="chordNameGapH-num" min="0" max="50" value="32">
+            <input type="number" id="chordNameGapH-num" aria-label="Chord name gap (horizontal)" min="0" max="50" value="32">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Chord name gap (piano)</label>
+          <label class="tweak-label" for="chordNameGapP">Chord name gap (piano)</label>
           <div class="tweak-control">
             <input type="range" id="chordNameGapP" min="0" max="30" value="17">
-            <input type="number" id="chordNameGapP-num" min="0" max="30" value="17">
+            <input type="number" id="chordNameGapP-num" aria-label="Chord name gap (piano)" min="0" max="30" value="17">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Show finger numbers</label>
+          <label class="tweak-label" for="showFingerNumbers">Show finger numbers</label>
           <div class="tweak-control"><input type="checkbox" id="showFingerNumbers" checked></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Show degrees (R 3 5)</label>
+          <label class="tweak-label" for="showDegrees">Show degrees (R 3 5)</label>
           <div class="tweak-control"><input type="checkbox" id="showDegrees"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Left handed</label>
+          <label class="tweak-label" for="leftHanded">Left handed</label>
           <div class="tweak-control"><input type="checkbox" id="leftHanded"></div>
+        </div>
+        <div class="tweak-item">
+          <label class="tweak-label" for="showOpenNotes">Open notes of a scale</label>
+          <div class="tweak-control"><input type="checkbox" id="showOpenNotes" checked></div>
         </div>
       </div>
 
       <div id="tweaks-fretboard" class="tweaks-content">
         <div class="tweak-item">
-          <label class="tweak-label">Num frets</label>
+          <label class="tweak-label" for="numFrets">Frets (0 = as needed)</label>
           <div class="tweak-control">
-            <input type="range" id="numFrets" min="4" max="15" value="5">
-            <input type="number" id="numFrets-num" min="4" max="15" value="5">
+            <input type="range" id="numFrets" min="0" max="15" value="0">
+            <input type="number" id="numFrets-num" aria-label="Frets (0 = as needed)" min="0" max="15" value="0">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">String spacing</label>
+          <label class="tweak-label" for="stringSpacing">String spacing</label>
           <div class="tweak-control">
             <input type="range" id="stringSpacing" min="12" max="32" value="19">
-            <input type="number" id="stringSpacing-num" min="12" max="32" value="19">
+            <input type="number" id="stringSpacing-num" aria-label="String spacing" min="12" max="32" value="19">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Fret spacing</label>
+          <label class="tweak-label" for="fretSpacing">Fret spacing</label>
           <div class="tweak-control">
             <input type="range" id="fretSpacing" min="15" max="40" value="23">
-            <input type="number" id="fretSpacing-num" min="15" max="40" value="23">
+            <input type="number" id="fretSpacing-num" aria-label="Fret spacing" min="15" max="40" value="23">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Dot radius</label>
+          <label class="tweak-label" for="dotRadius">Dot radius</label>
           <div class="tweak-control">
             <input type="range" id="dotRadius" min="5" max="15" value="9">
-            <input type="number" id="dotRadius-num" min="5" max="15" value="9">
+            <input type="number" id="dotRadius-num" aria-label="Dot radius" min="5" max="15" value="9">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">String width</label>
+          <label class="tweak-label" for="stringWidth">String width</label>
           <div class="tweak-control">
             <input type="range" id="stringWidth" min="0.5" max="4" step="0.5" value="1">
-            <input type="number" id="stringWidth-num" min="0.5" max="4" step="0.5" value="1">
+            <input type="number" id="stringWidth-num" aria-label="String width" min="0.5" max="4" step="0.5" value="1">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Fret width</label>
+          <label class="tweak-label" for="fretWidth">Fret width</label>
           <div class="tweak-control">
             <input type="range" id="fretWidth" min="0.5" max="4" step="0.5" value="1">
-            <input type="number" id="fretWidth-num" min="0.5" max="4" step="0.5" value="1">
+            <input type="number" id="fretWidth-num" aria-label="Fret width" min="0.5" max="4" step="0.5" value="1">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Nut width</label>
+          <label class="tweak-label" for="nutWidth">Nut width</label>
           <div class="tweak-control">
             <input type="range" id="nutWidth" min="1" max="10" value="4">
-            <input type="number" id="nutWidth-num" min="1" max="10" value="4">
+            <input type="number" id="nutWidth-num" aria-label="Nut width" min="1" max="10" value="4">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Indicator size</label>
+          <label class="tweak-label" for="indicatorSize">Indicator size</label>
           <div class="tweak-control">
             <input type="range" id="indicatorSize" min="2" max="10" value="4">
-            <input type="number" id="indicatorSize-num" min="2" max="10" value="4">
+            <input type="number" id="indicatorSize-num" aria-label="Indicator size" min="2" max="10" value="4">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Indicator zone size</label>
+          <label class="tweak-label" for="indicatorZoneSize">Indicator zone size</label>
           <div class="tweak-control">
             <input type="range" id="indicatorZoneSize" min="10" max="30" value="18">
-            <input type="number" id="indicatorZoneSize-num" min="10" max="30" value="18">
+            <input type="number" id="indicatorZoneSize-num" aria-label="Indicator zone size" min="10" max="30" value="18">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Fret label size</label>
+          <label class="tweak-label" for="fretLabelSize">Fret label size</label>
           <div class="tweak-control">
             <input type="range" id="fretLabelSize" min="8" max="16" value="11">
-            <input type="number" id="fretLabelSize-num" min="8" max="16" value="11">
+            <input type="number" id="fretLabelSize-num" aria-label="Fret label size" min="8" max="16" value="11">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Fret label gap (vertical)</label>
+          <label class="tweak-label" for="fretLabelGap">Fret label gap (vertical)</label>
           <div class="tweak-control">
             <input type="range" id="fretLabelGap" min="8" max="32" value="20">
-            <input type="number" id="fretLabelGap-num" min="8" max="32" value="20">
+            <input type="number" id="fretLabelGap-num" aria-label="Fret label gap (vertical)" min="8" max="32" value="20">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Fret label gap (horizontal)</label>
+          <label class="tweak-label" for="fretLabelGapH">Fret label gap (horizontal)</label>
           <div class="tweak-control">
             <input type="range" id="fretLabelGapH" min="4" max="20" value="8">
-            <input type="number" id="fretLabelGapH-num" min="4" max="20" value="8">
+            <input type="number" id="fretLabelGapH-num" aria-label="Fret label gap (horizontal)" min="4" max="20" value="8">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">String label size</label>
+          <label class="tweak-label" for="stringLabelSize">String label size</label>
           <div class="tweak-control">
             <input type="range" id="stringLabelSize" min="8" max="16" value="11">
-            <input type="number" id="stringLabelSize-num" min="8" max="16" value="11">
+            <input type="number" id="stringLabelSize-num" aria-label="String label size" min="8" max="16" value="11">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">String label gap</label>
+          <label class="tweak-label" for="stringLabelGap">String label gap</label>
           <div class="tweak-control">
             <input type="range" id="stringLabelGap" min="0" max="12" value="4">
-            <input type="number" id="stringLabelGap-num" min="0" max="12" value="4">
+            <input type="number" id="stringLabelGap-num" aria-label="String label gap" min="0" max="12" value="4">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">String label mode</label>
+          <label class="tweak-label" for="stringLabelMode">String label mode</label>
           <div class="tweak-control">
             <select id="stringLabelMode">
               <option value="tuning">Tuning</option>
@@ -693,7 +717,7 @@
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">String label position</label>
+          <label class="tweak-label" for="stringLabelPosition">String label position</label>
           <div class="tweak-control">
             <select id="stringLabelPosition">
               <option value="bottom">Bottom</option>
@@ -702,119 +726,119 @@
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Bowed tick size</label>
+          <label class="tweak-label" for="bowedTickSize">Bowed tick size</label>
           <div class="tweak-control">
             <input type="range" id="bowedTickSize" min="2" max="12" value="5">
-            <input type="number" id="bowedTickSize-num" min="2" max="12" value="5">
+            <input type="number" id="bowedTickSize-num" aria-label="Bowed tick size" min="2" max="12" value="5">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Show string labels</label>
+          <label class="tweak-label" for="showStringLabels">Show string labels</label>
           <div class="tweak-control"><input type="checkbox" id="showStringLabels" checked></div>
         </div>
       </div>
 
       <div id="tweaks-piano" class="tweaks-content">
         <div class="tweak-item">
-          <label class="tweak-label">White key width</label>
+          <label class="tweak-label" for="pianoWhiteKeyW">White key width</label>
           <div class="tweak-control">
             <input type="range" id="pianoWhiteKeyW" min="20" max="44" value="28">
-            <input type="number" id="pianoWhiteKeyW-num" min="20" max="44" value="28">
+            <input type="number" id="pianoWhiteKeyW-num" aria-label="White key width" min="20" max="44" value="28">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">White key height</label>
+          <label class="tweak-label" for="pianoWhiteKeyH">White key height</label>
           <div class="tweak-control">
             <input type="range" id="pianoWhiteKeyH" min="80" max="200" value="137">
-            <input type="number" id="pianoWhiteKeyH-num" min="80" max="200" value="137">
+            <input type="number" id="pianoWhiteKeyH-num" aria-label="White key height" min="80" max="200" value="137">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">White key radius</label>
+          <label class="tweak-label" for="pianoWhiteKeyRadius">White key radius</label>
           <div class="tweak-control">
             <input type="range" id="pianoWhiteKeyRadius" min="0" max="10" value="3">
-            <input type="number" id="pianoWhiteKeyRadius-num" min="0" max="10" value="3">
+            <input type="number" id="pianoWhiteKeyRadius-num" aria-label="White key radius" min="0" max="10" value="3">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Black key width ratio</label>
+          <label class="tweak-label" for="pianoBlackKeyWidthRatio">Black key width ratio</label>
           <div class="tweak-control">
             <input type="range" id="pianoBlackKeyWidthRatio" min="0.4" max="0.75" step="0.01" value="0.58">
-            <input type="number" id="pianoBlackKeyWidthRatio-num" min="0.4" max="0.75" step="0.01" value="0.58">
+            <input type="number" id="pianoBlackKeyWidthRatio-num" aria-label="Black key width ratio" min="0.4" max="0.75" step="0.01" value="0.58">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Black key height ratio</label>
+          <label class="tweak-label" for="pianoBlackKeyHeightRatio">Black key height ratio</label>
           <div class="tweak-control">
             <input type="range" id="pianoBlackKeyHeightRatio" min="0.5" max="0.78" step="0.01" value="0.62">
-            <input type="number" id="pianoBlackKeyHeightRatio-num" min="0.5" max="0.78" step="0.01" value="0.62">
+            <input type="number" id="pianoBlackKeyHeightRatio-num" aria-label="Black key height ratio" min="0.5" max="0.78" step="0.01" value="0.62">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Black key shift</label>
+          <label class="tweak-label" for="pianoBlackKeyShift">Black key shift</label>
           <div class="tweak-control">
             <input type="range" id="pianoBlackKeyShift" min="-0.2" max="0.4" step="0.01" value="0.22">
-            <input type="number" id="pianoBlackKeyShift-num" min="-0.2" max="0.4" step="0.01" value="0.22">
+            <input type="number" id="pianoBlackKeyShift-num" aria-label="Black key shift" min="-0.2" max="0.4" step="0.01" value="0.22">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Black key radius</label>
+          <label class="tweak-label" for="pianoBlackKeyRadius">Black key radius</label>
           <div class="tweak-control">
             <input type="range" id="pianoBlackKeyRadius" min="0" max="8" value="2">
-            <input type="number" id="pianoBlackKeyRadius-num" min="0" max="8" value="2">
+            <input type="number" id="pianoBlackKeyRadius-num" aria-label="Black key radius" min="0" max="8" value="2">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Key stroke width</label>
+          <label class="tweak-label" for="pianoKeyStrokeWidth">Key stroke width</label>
           <div class="tweak-control">
             <input type="range" id="pianoKeyStrokeWidth" min="0.5" max="3" step="0.5" value="1">
-            <input type="number" id="pianoKeyStrokeWidth-num" min="0.5" max="3" step="0.5" value="1">
+            <input type="number" id="pianoKeyStrokeWidth-num" aria-label="Key stroke width" min="0.5" max="3" step="0.5" value="1">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Dot radius</label>
+          <label class="tweak-label" for="pianoDotRadius">Dot radius</label>
           <div class="tweak-control">
             <input type="range" id="pianoDotRadius" min="4" max="14" value="7">
-            <input type="number" id="pianoDotRadius-num" min="4" max="14" value="7">
+            <input type="number" id="pianoDotRadius-num" aria-label="Dot radius" min="4" max="14" value="7">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">White dot offset</label>
+          <label class="tweak-label" for="pianoWhiteDotOffset">White dot offset</label>
           <div class="tweak-control">
             <input type="range" id="pianoWhiteDotOffset" min="0" max="16" value="5">
-            <input type="number" id="pianoWhiteDotOffset-num" min="0" max="16" value="5">
+            <input type="number" id="pianoWhiteDotOffset-num" aria-label="White dot offset" min="0" max="16" value="5">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Black dot offset</label>
+          <label class="tweak-label" for="pianoBlackDotOffset">Black dot offset</label>
           <div class="tweak-control">
             <input type="range" id="pianoBlackDotOffset" min="0" max="14" value="4">
-            <input type="number" id="pianoBlackDotOffset-num" min="0" max="14" value="4">
+            <input type="number" id="pianoBlackDotOffset-num" aria-label="Black dot offset" min="0" max="14" value="4">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Note label size</label>
+          <label class="tweak-label" for="pianoNoteLabelSize">Note label size</label>
           <div class="tweak-control">
             <input type="range" id="pianoNoteLabelSize" min="8" max="16" value="11">
-            <input type="number" id="pianoNoteLabelSize-num" min="8" max="16" value="11">
+            <input type="number" id="pianoNoteLabelSize-num" aria-label="Note label size" min="8" max="16" value="11">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Note label offset</label>
+          <label class="tweak-label" for="pianoNoteLabelOffset">Note label offset</label>
           <div class="tweak-control">
             <input type="range" id="pianoNoteLabelOffset" min="2" max="16" value="6">
-            <input type="number" id="pianoNoteLabelOffset-num" min="2" max="16" value="6">
+            <input type="number" id="pianoNoteLabelOffset-num" aria-label="Note label offset" min="2" max="16" value="6">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Note label gap</label>
+          <label class="tweak-label" for="pianoNoteLabelGap">Note label gap</label>
           <div class="tweak-control">
             <input type="range" id="pianoNoteLabelGap" min="0" max="14" value="4">
-            <input type="number" id="pianoNoteLabelGap-num" min="0" max="14" value="4">
+            <input type="number" id="pianoNoteLabelGap-num" aria-label="Note label gap" min="0" max="14" value="4">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Note label position</label>
+          <label class="tweak-label" for="pianoNoteLabelPosition">Note label position</label>
           <div class="tweak-control">
             <select id="pianoNoteLabelPosition">
               <option value="bottom">Bottom</option>
@@ -823,115 +847,115 @@
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Show note labels</label>
+          <label class="tweak-label" for="showPianoNoteLabels">Show note labels</label>
           <div class="tweak-control"><input type="checkbox" id="showPianoNoteLabels" checked></div>
         </div>
       </div>
 
       <div id="tweaks-colors" class="tweaks-content tweaks-colors-grid">
         <div class="tweak-item">
-          <label class="tweak-label">Chord name</label>
+          <label class="tweak-label" for="chordNameColor">Chord name</label>
           <div class="tweak-control"><input type="color" id="chordNameColor" value="#000000"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Dot</label>
+          <label class="tweak-label" for="dotColor">Dot</label>
           <div class="tweak-control"><input type="color" id="dotColor" value="#5aaa5a"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Dot text</label>
+          <label class="tweak-label" for="dotTextColor">Dot text</label>
           <div class="tweak-control"><input type="color" id="dotTextColor" value="#ffffff"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Barre</label>
+          <label class="tweak-label" for="barreColor">Barre</label>
           <div class="tweak-control"><input type="color" id="barreColor" value="#5aaa5a"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Active key (piano)</label>
+          <label class="tweak-label" for="activeKeyColor">Active key (piano)</label>
           <div class="tweak-control"><input type="color" id="activeKeyColor" value="#5aaa5a"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">String</label>
+          <label class="tweak-label" for="stringColor">String</label>
           <div class="tweak-control"><input type="color" id="stringColor" value="#aaaaaa"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Fret</label>
+          <label class="tweak-label" for="fretColor">Fret</label>
           <div class="tweak-control"><input type="color" id="fretColor" value="#cccccc"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Nut</label>
+          <label class="tweak-label" for="nutColor">Nut</label>
           <div class="tweak-control"><input type="color" id="nutColor" value="#333333"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Indicator</label>
+          <label class="tweak-label" for="indicatorColor">Indicator</label>
           <div class="tweak-control"><input type="color" id="indicatorColor" value="#555555"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Fret label</label>
+          <label class="tweak-label" for="fretLabelColor">Fret label</label>
           <div class="tweak-control"><input type="color" id="fretLabelColor" value="#555555"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">String label</label>
+          <label class="tweak-label" for="stringLabelColor">String label</label>
           <div class="tweak-control"><input type="color" id="stringLabelColor" value="#999999"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">White key</label>
+          <label class="tweak-label" for="pianoWhiteKeyColor">White key</label>
           <div class="tweak-control"><input type="color" id="pianoWhiteKeyColor" value="#ffffff"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Black key</label>
+          <label class="tweak-label" for="pianoBlackKeyColor">Black key</label>
           <div class="tweak-control"><input type="color" id="pianoBlackKeyColor" value="#222222"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">White key stroke</label>
+          <label class="tweak-label" for="pianoWhiteKeyStrokeColor">White key stroke</label>
           <div class="tweak-control"><input type="color" id="pianoWhiteKeyStrokeColor" value="#bbbbbb"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Black key stroke</label>
+          <label class="tweak-label" for="pianoBlackKeyStrokeColor">Black key stroke</label>
           <div class="tweak-control"><input type="color" id="pianoBlackKeyStrokeColor" value="#222222"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Black key label</label>
+          <label class="tweak-label" for="pianoBlackKeyLabelColor">Black key label</label>
           <div class="tweak-control"><input type="color" id="pianoBlackKeyLabelColor" value="#555555"></div>
         </div>
       </div>
 
       <div id="tweaks-box" class="tweaks-content">
         <div class="tweak-item">
-          <label class="tweak-label">Background</label>
+          <label class="tweak-label" for="backgroundColor">Background</label>
           <div class="tweak-control">
             <input type="text" id="backgroundColor" placeholder="transparent" value="transparent">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Border color</label>
+          <label class="tweak-label" for="borderColor">Border color</label>
           <div class="tweak-control"><input type="color" id="borderColor" value="#000000"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Border width</label>
+          <label class="tweak-label" for="borderWidth">Border width</label>
           <div class="tweak-control">
             <input type="range" id="borderWidth" min="0" max="5" value="0">
-            <input type="number" id="borderWidth-num" min="0" max="5" value="0">
+            <input type="number" id="borderWidth-num" aria-label="Border width" min="0" max="5" value="0">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Border radius</label>
+          <label class="tweak-label" for="borderRadius">Border radius</label>
           <div class="tweak-control">
             <input type="range" id="borderRadius" min="0" max="20" value="0">
-            <input type="number" id="borderRadius-num" min="0" max="20" value="0">
+            <input type="number" id="borderRadius-num" aria-label="Border radius" min="0" max="20" value="0">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Padding</label>
+          <label class="tweak-label" for="diagramPadding">Padding</label>
           <div class="tweak-control">
             <input type="range" id="diagramPadding" min="0" max="30" value="0">
-            <input type="number" id="diagramPadding-num" min="0" max="30" value="0">
+            <input type="number" id="diagramPadding-num" aria-label="Padding" min="0" max="30" value="0">
           </div>
         </div>
       </div>
 
       <div id="tweaks-filter" class="tweaks-content">
         <div class="tweak-item">
-          <label class="tweak-label">Filter style</label>
+          <label class="tweak-label" for="filterStyle">Filter style</label>
           <div class="tweak-control">
             <select id="filterStyle">
               <option value="clean">Clean</option>
@@ -941,53 +965,53 @@
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Shadow color</label>
+          <label class="tweak-label" for="shadowColor">Shadow color</label>
           <div class="tweak-control"><input type="color" id="shadowColor" value="#000000"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Shadow X</label>
+          <label class="tweak-label" for="shadowX">Shadow X</label>
           <div class="tweak-control">
             <input type="range" id="shadowX" min="-5" max="5" step="0.5" value="2">
-            <input type="number" id="shadowX-num" min="-5" max="5" step="0.5" value="2">
+            <input type="number" id="shadowX-num" aria-label="Shadow X" min="-5" max="5" step="0.5" value="2">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Shadow Y</label>
+          <label class="tweak-label" for="shadowY">Shadow Y</label>
           <div class="tweak-control">
             <input type="range" id="shadowY" min="-5" max="5" step="0.5" value="3">
-            <input type="number" id="shadowY-num" min="-5" max="5" step="0.5" value="3">
+            <input type="number" id="shadowY-num" aria-label="Shadow Y" min="-5" max="5" step="0.5" value="3">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Shadow blur</label>
+          <label class="tweak-label" for="shadowBlur">Shadow blur</label>
           <div class="tweak-control">
             <input type="range" id="shadowBlur" min="0" max="10" step="0.5" value="2">
-            <input type="number" id="shadowBlur-num" min="0" max="10" step="0.5" value="2">
+            <input type="number" id="shadowBlur-num" aria-label="Shadow blur" min="0" max="10" step="0.5" value="2">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Shadow opacity</label>
+          <label class="tweak-label" for="shadowOpacity">Shadow opacity</label>
           <div class="tweak-control">
             <input type="range" id="shadowOpacity" min="0" max="1" step="0.05" value="0.25">
-            <input type="number" id="shadowOpacity-num" min="0" max="1" step="0.05" value="0.25">
+            <input type="number" id="shadowOpacity-num" aria-label="Shadow opacity" min="0" max="1" step="0.05" value="0.25">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Glow color</label>
+          <label class="tweak-label" for="glowColor">Glow color</label>
           <div class="tweak-control"><input type="color" id="glowColor" value="#5aaa5a"></div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Glow blur</label>
+          <label class="tweak-label" for="glowBlur">Glow blur</label>
           <div class="tweak-control">
             <input type="range" id="glowBlur" min="0" max="10" step="0.5" value="2.5">
-            <input type="number" id="glowBlur-num" min="0" max="10" step="0.5" value="2.5">
+            <input type="number" id="glowBlur-num" aria-label="Glow blur" min="0" max="10" step="0.5" value="2.5">
           </div>
         </div>
         <div class="tweak-item">
-          <label class="tweak-label">Glow opacity</label>
+          <label class="tweak-label" for="glowOpacity">Glow opacity</label>
           <div class="tweak-control">
             <input type="range" id="glowOpacity" min="0" max="1" step="0.05" value="0.8">
-            <input type="number" id="glowOpacity-num" min="0" max="1" step="0.05" value="0.8">
+            <input type="number" id="glowOpacity-num" aria-label="Glow opacity" min="0" max="1" step="0.05" value="0.8">
           </div>
         </div>
       </div>
@@ -996,7 +1020,7 @@
 
   <div class="output-section">
     <div class="diagram-wrap">
-      <div id="diagram" role="img" aria-label="Diagram output"></div>
+      <div id="diagram"></div>
       <div id="error" class="error-msg" hidden role="alert"></div>
       <div id="string-tuner" class="string-tuner"></div>
     </div>
@@ -1020,7 +1044,7 @@
   </div>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/gh/memoriainfinita/notae@master/dist/notae.js"></script>
+<script src="notae.js"></script>
 <script src="https://cdn.jsdelivr.net/gh/memoriainfinita/UMT@v0.5.0/dist/umt.js"></script>
 <script src="playground.js"></script>
 

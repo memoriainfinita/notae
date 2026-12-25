@@ -29,18 +29,15 @@
     };
   }
 
-  // UMT piano range helper — snap black key boundaries to adjacent white key
-  const BLACK_SEMI = new Set([1, 3, 6, 8, 10]);
-  function isBlack(note) {
-    return BLACK_SEMI.has(((57 + note.stepsFromBase) % 12 + 12) % 12);
-  }
-  function umtRange(notes) {
-    const first = notes[0];
-    const last = notes[notes.length - 1];
-    return {
-      from: isBlack(first) ? first.transpose(-1).name : first.name,
-      to: isBlack(last) ? last.transpose(1).name : last.name,
-    };
+  // "C major" is a scale and "Cmaj7" a chord. UMT reads the first as a chord too, so a symbol
+  // with a space is tried as a scale before
+  function parseSymbol(symbol) {
+    const readers = [
+      function () { return { parsed: UMT.parseChordSymbol(symbol), isScale: false }; },
+      function () { return { parsed: UMT.parseScaleSymbol(symbol), isScale: true }; },
+    ];
+    if (/\s/.test(symbol)) readers.reverse();
+    try { return readers[0](); } catch (_) { return readers[1](); }
   }
 
   // Tuning map — same key names as the POC
@@ -155,10 +152,10 @@
     // Piano — per-key colors with degrees
     document.getElementById('ex-piano-colors').innerHTML = Notae.renderPiano(
       {
-        name: 'F# harm. minor',
+        name: 'F# harmonic minor',
         keys: [
-          'F#3', 'G#3', 'A3', 'B3', 'C#4', 'D4', 'F4',
-          'F#4', 'G#4', 'A4', 'B4', 'C#5', 'D5', 'F5',
+          'F#3', 'G#3', 'A3', 'B3', 'C#4', 'D4', 'E#4',
+          'F#4', 'G#4', 'A4', 'B4', 'C#5', 'D5', 'E#5',
         ],
         colors: [
           '#cc2244', null, '#4466cc', null, '#5aaa5a', null, null,
@@ -184,10 +181,11 @@
     document.getElementById('ex-bowed-pos-h').innerHTML = Notae.renderBowed(
       {
         name: 'D',
-        strings: [3, 2, 1, null],
-        fingers: [3, 2, 1, null],
+        strings: [7, 7, 9, 5],
+        fingers: [2, 2, 3, 1],
         tuning: ['G', 'D', 'A', 'E'],
-        position: 3,
+        position: 5,
+        numSlots: 5,
         root: 'D',
       },
       Object.assign({ orientation: 'horizontal' }, ts)
@@ -196,12 +194,27 @@
     // Bowed — cello
     document.getElementById('ex-bowed-cello').innerHTML = Notae.renderBowed({
       name: 'C',
-      strings: [0, 0, 1, null],
-      fingers: [null, null, 1, null],
+      strings: [0, 0, 2, 3],
+      fingers: [null, null, 1, 2],
       tuning: ['C', 'G', 'D', 'A'],
       position: 1,
       root: 'C',
     }, ts);
+
+    // Hex grids - the cells come from hexGrid, the colours from the caller
+    const hex = isDark() ? { hexCellColor: '#333333', hexTextColor: '#aaaaaa', hexLinkColor: '#e0e0e0' } : {};
+    const lit = { fill: '#5aaa5a', text: '#ffffff', bold: true };
+    document.getElementById('ex-hex-harmonic').innerHTML = Notae.renderHexGrid(
+      Notae.hexGrid({ layout: 'harmonic', width: 280, height: 220, cellSize: 20, orientation: 'columns' }),
+      { notes: { 60: lit, 64: lit, 67: lit }, links: [60, 64, 67] },
+      hex
+    );
+    const cMajor = [0, 2, 4, 5, 7, 9, 11];
+    document.getElementById('ex-hex-wicki').innerHTML = Notae.renderHexGrid(
+      Notae.hexGrid({ layout: 'wicki', width: 280, height: 220, cellSize: 20 }),
+      { classes: Array.from({ length: 12 }, function (_, pc) { return cMajor.includes(pc) ? lit : null; }) },
+      hex
+    );
   }
 
   // Interactive demo
@@ -243,25 +256,14 @@
     const tuningKey = tuningSel.value;
 
     try {
-      let parsed = null;
-      let isScale = false;
-
-      // Try chord first, fall back to scale
-      try {
-        parsed = UMT.parseChordSymbol(symbol.trim());
-      } catch (_) {
-        parsed = UMT.parseScaleSymbol(symbol.trim());
-        isScale = true;
-      }
-
+      const { parsed, isScale } = parseSymbol(symbol.trim());
       const rootName = parsed.getNotes()[0]?.name.replace(/\d+$/, '') ?? '';
 
       const ts = themeStyle();
       if (renderer === 'piano') {
         const notes = parsed.getNotes();
         const keys = notes.map(function (n) { return n.name; });
-        const range = umtRange(notes);
-        const chordData = { name: symbol.trim(), keys: keys, root: rootName, range: range };
+        const chordData = { name: symbol.trim(), keys: keys, root: rootName };
         diagramEl.innerHTML = Notae.renderPiano(chordData, ts);
         codeEl.textContent = fmtCode('renderPiano', chordData);
       } else {
@@ -270,8 +272,8 @@
         if (isScale) {
           const full = UMT.getFretboardScale(parsed, tuning);
           const scaleData = Object.assign({ name: symbol.trim() }, full);
-          diagramEl.innerHTML = Notae.renderFretboard(scaleData, Object.assign({ numFrets: 12 }, ts));
-          codeEl.textContent = fmtCode('renderFretboard', scaleData, { numFrets: 12 });
+          diagramEl.innerHTML = Notae.renderFretboard(scaleData, ts);
+          codeEl.textContent = fmtCode('renderFretboard', scaleData);
         } else {
           const voicings = UMT.getFretboardVoicings(parsed, tuning);
           if (!voicings || voicings.length === 0) {

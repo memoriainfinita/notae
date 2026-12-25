@@ -303,8 +303,8 @@ describe('renderFretboard — per-dot colors and labels', () => {
     expect(texts).toContain('b5')             // string 1 fret 6 falls back to the degree
   })
 
-  it('without showOpenNotes a 0 among several frets is not drawn', () => {
-    const svg = renderFretboard(OPEN_SCALE, { showStringLabels: false })
+  it('with showOpenNotes off a 0 among several frets is not drawn', () => {
+    const svg = renderFretboard(OPEN_SCALE, { showOpenNotes: false, showStringLabels: false })
     expect(svg.match(/fill="none"/g)).toBeNull()
   })
 

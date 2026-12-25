@@ -1,5 +1,6 @@
-import { PianoChord, StyleOptions, DEFAULT_STYLE } from './types'
-import { degreeLabel, buildFilter, letterSemitone } from './utils'
+import { PianoChord, StyleOptions } from './types'
+import { CHROMATIC, readNote, spelledDegree } from './utils'
+import { esc, nameText, resolveStyle, svgWrap } from './svg'
 
 // X position of each semitone in white-key-width units from the left of the octave.
 // All values are pure fractions — no pixel rounding — so positions scale correctly with wW.
@@ -19,15 +20,24 @@ const SEMITONE_POS = [
 ]
 const IS_BLACK = [false, true, false, true, false, false, true, false, true, false, true, false]
 
-const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
-
 /** Absolute semitone (C0 = 0) of a name with octave. Any accidentals; the octave belongs to
  *  the letter, so Cb4 is the B below C4 and B#3 is C4. */
 function parseNote(str: string): number | null {
-  const m = str.match(/^([A-Ga-g][#b]*)(\d+)$/)
-  if (!m) return null
-  const semi = letterSemitone(m[1])
-  return semi === null ? null : parseInt(m[2]) * 12 + semi
+  const n = readNote(str)
+  if (!n || n.octave === null) return null
+  const abs = n.octave * 12 + n.semitones
+  return abs < 0 ? null : abs
+}
+
+/**
+ * The keys drawn. Both ends are white: a range that stops on a black key takes the white one
+ * beside it. Without `range`, C3–B4 and as many whole octaves more as the notes need.
+ */
+function keyRange(chord: PianoChord, active: Set<number>): [number, number] {
+  let from = parseNote(chord.range?.from ?? '') ?? Math.floor(Math.min(36, ...active) / 12) * 12
+  let to = parseNote(chord.range?.to ?? '') ?? Math.floor(Math.max(59, ...active) / 12) * 12 + 11
+  if (from > to) [from, to] = [to, from]
+  return [IS_BLACK[from % 12] ? from - 1 : from, IS_BLACK[to % 12] ? to + 1 : to]
 }
 
 /**
@@ -44,18 +54,14 @@ function parseNote(str: string): number | null {
  * })
  */
 export function renderPiano(chord: PianoChord, style?: StyleOptions): string {
-  const s = { ...DEFAULT_STYLE, ...style }
-
-  const fromAbs = parseNote(chord.range?.from ?? 'C3') ?? 36
-  const toAbs   = parseNote(chord.range?.to   ?? 'B4') ?? 59
-
-  const fromOctave = Math.floor(fromAbs / 12)
-  const fromSemi   = fromAbs % 12
-  const fromOffset = SEMITONE_POS[fromSemi]
+  const s = resolveStyle(style)
 
   const activeSet = new Set(
     chord.keys.map(k => parseNote(k)).filter((n): n is number => n !== null)
   )
+  const [fromAbs, toAbs] = keyRange(chord, activeSet)
+  const fromOctave = Math.floor(fromAbs / 12)
+  const fromOffset = SEMITONE_POS[fromAbs % 12]
 
   const wW = s.pianoWhiteKeyW
   const wH = s.pianoWhiteKeyH
@@ -94,59 +100,30 @@ export function renderPiano(chord: PianoChord, style?: StyleOptions): string {
   let blacks = ''
   let dots   = ''
 
+  const drawDot = (abs: number, cx: number, cy: number) => {
+    const idx = chord.keys.findIndex(k => parseNote(k) === abs)
+    const color = chord.colors?.[idx]
+    const finger = chord.fingers?.[idx] ?? 0
+    dots += `<circle cx="${cx}" cy="${cy}" r="${dotR}" fill="${color ? esc(color) : s.activeKeyColor}"/>`
+    const degree = s.showDegrees && chord.root ? spelledDegree(chord.root, chord.keys[idx]) : ''
+    const text = degree || (s.showFingerNumbers && finger > 0 ? String(finger) : '')
+    if (text) dots += `<text x="${cx}" y="${cy}" text-anchor="middle" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.pianoFingerNumberSize}" fill="${s.dotTextColor}">${esc(text)}</text>`
+  }
+
   for (let abs = fromAbs; abs <= toAbs; abs++) {
     const semi = abs % 12
     const black = IS_BLACK[semi]
     const active = activeSet.has(abs)
     const x = padLeft + keyX(abs)
-    const dataNote = `data-note="${NOTE_NAMES[semi]}${Math.floor(abs / 12)}"`
+    const dataNote = `data-note="${CHROMATIC[semi]}${Math.floor(abs / 12)}"`
 
     if (!black) {
       whites += `<rect ${dataNote} x="${x}" y="${padTop}" width="${wW}" height="${wH}" rx="${s.pianoWhiteKeyRadius}" fill="${s.pianoWhiteKeyColor}" stroke="${s.pianoWhiteKeyStrokeColor}" stroke-width="${s.pianoKeyStrokeWidth}"/>`
-      if (active) {
-        const idx = chord.keys.findIndex(k => parseNote(k) === abs)
-        const finger = chord.fingers?.[idx] ?? 0
-        const dotColor = chord.colors?.[idx] ?? s.activeKeyColor
-        const cx = x + wW / 2
-        const cy = padTop + wH - dotR - s.pianoWhiteDotOffset
-        dots += `<circle cx="${cx}" cy="${cy}" r="${dotR}" fill="${dotColor}"/>`
-        if (s.showDegrees && chord.root) {
-          const deg = degreeLabel(chord.root, NOTE_NAMES[abs % 12])
-          dots += `<text x="${cx}" y="${cy}" text-anchor="middle" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.pianoFingerNumberSize}" fill="${s.dotTextColor}">${deg}</text>`
-        } else if (s.showFingerNumbers && finger > 0) {
-          dots += `<text x="${cx}" y="${cy}" text-anchor="middle" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.pianoFingerNumberSize}" fill="${s.dotTextColor}">${finger}</text>`
-        }
-      }
+      if (active) drawDot(abs, x + wW / 2, padTop + wH - dotR - s.pianoWhiteDotOffset)
     } else {
       blacks += `<rect ${dataNote} x="${x}" y="${padTop}" width="${bW}" height="${bH}" rx="${s.pianoBlackKeyRadius}" fill="${s.pianoBlackKeyColor}" stroke="${s.pianoBlackKeyStrokeColor}" stroke-width="${s.pianoKeyStrokeWidth}"/>`
-      if (active) {
-        const idx = chord.keys.findIndex(k => parseNote(k) === abs)
-        const finger = chord.fingers?.[idx] ?? 0
-        const dotColor = chord.colors?.[idx] ?? s.activeKeyColor
-        const cx = x + bW / 2
-        const cy = padTop + bH - dotR - s.pianoBlackDotOffset
-        dots += `<circle cx="${cx}" cy="${cy}" r="${dotR}" fill="${dotColor}"/>`
-        if (s.showDegrees && chord.root) {
-          const deg = degreeLabel(chord.root, NOTE_NAMES[abs % 12])
-          dots += `<text x="${cx}" y="${cy}" text-anchor="middle" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.pianoFingerNumberSize}" fill="${s.dotTextColor}">${deg}</text>`
-        } else if (s.showFingerNumbers && finger > 0) {
-          dots += `<text x="${cx}" y="${cy}" text-anchor="middle" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.pianoFingerNumberSize}" fill="${s.dotTextColor}">${finger}</text>`
-        }
-      }
+      if (active) drawDot(abs, x + bW / 2, padTop + bH - dotR - s.pianoBlackDotOffset)
     }
-  }
-
-  const bw = s.borderWidth
-  const half = bw / 2
-  const svgW = totalW + 2 * bw
-  const svgH = totalH + 2 * bw
-  const def = buildFilter(s.filterStyle, s)
-  const fAttr = def ? ' filter="url(#notae-f)"' : ''
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-bw} ${-bw} ${svgW} ${svgH}" width="${svgW}" height="${svgH}">`
-  if (def) svg += `<defs>${def}</defs>`
-
-  if (s.backgroundColor !== 'transparent' || bw > 0) {
-    svg += `<rect x="${-half}" y="${-half}" width="${totalW + bw}" height="${totalH + bw}" rx="${s.borderRadius}" fill="${s.backgroundColor}" stroke="${s.borderColor}" stroke-width="${bw}"/>`
   }
 
   // Note labels below keyboard
@@ -157,7 +134,7 @@ export function renderPiano(chord: PianoChord, style?: StyleOptions): string {
       : padTop + wH + s.pianoNoteLabelGap + s.pianoNoteLabelSize
     for (const key of chord.keys) {
       const abs = parseNote(key)
-      if (abs === null) continue
+      if (abs === null || abs < fromAbs || abs > toAbs) continue
       const semi = abs % 12
       const black = IS_BLACK[semi]
       const x = padLeft + keyX(abs)
@@ -166,13 +143,11 @@ export function renderPiano(chord: PianoChord, style?: StyleOptions): string {
         ? (black ? labelYBase - s.pianoNoteLabelOffset : labelYBase)
         : (black ? labelYBase : labelYBase + s.pianoNoteLabelOffset)
       const labelColor = black ? s.pianoBlackKeyLabelColor : s.stringLabelColor
-      const noteName = key.replace(/\d+$/, '').replace(/^[a-g]/, c => c.toUpperCase())
-      noteLabels += `<text x="${cx}" y="${labelY}" text-anchor="middle" font-family="${s.fontFamily}" font-size="${s.pianoNoteLabelSize}" fill="${labelColor}">${noteName}</text>`
+      const noteName = key.trim().replace(/-?\d+$/, '').replace(/^[a-g]/, c => c.toUpperCase())
+      noteLabels += `<text x="${cx}" y="${labelY}" text-anchor="middle" font-family="${s.fontFamily}" font-size="${s.pianoNoteLabelSize}" fill="${labelColor}">${esc(noteName)}</text>`
     }
   }
 
-  const chordName = `<text x="${totalW / 2}" y="${s.chordNameY + p}" text-anchor="middle" font-family="${s.fontFamily}" font-size="${s.chordNameSize}" font-weight="bold" fill="${s.chordNameColor}">${chord.name}</text>`
-  svg += `${whites}${blacks}<g${fAttr}>${chordName}${dots}${noteLabels}</g>`
-  svg += '</svg>'
-  return svg
+  const name = nameText(chord.name, totalW / 2, s.chordNameY + p, totalW, s)
+  return svgWrap(totalW, totalH, s, chord.name, name + dots + noteLabels, whites + blacks)
 }
