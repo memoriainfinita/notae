@@ -225,6 +225,7 @@
     if (vf('pianoBlackKeyShift') !== 0.22) opts.pianoBlackKeyShift = vf('pianoBlackKeyShift');
     if (vi('pianoBlackKeyRadius') !== 2) opts.pianoBlackKeyRadius = vi('pianoBlackKeyRadius');
     if (vf('pianoKeyStrokeWidth') !== 1) opts.pianoKeyStrokeWidth = vf('pianoKeyStrokeWidth');
+    if (v('pianoHighlight') !== 'dot') opts.pianoHighlight = v('pianoHighlight');
     if (vi('pianoDotRadius') !== 7) opts.pianoDotRadius = vi('pianoDotRadius');
     if (vi('pianoWhiteDotOffset') !== 5) opts.pianoWhiteDotOffset = vi('pianoWhiteDotOffset');
     if (vi('pianoBlackDotOffset') !== 4) opts.pianoBlackDotOffset = vi('pianoBlackDotOffset');
@@ -529,7 +530,7 @@
     'showFingerNumbers', 'showDegrees', 'leftHanded', 'showOpenNotes', 'showStringLabels', 'showPianoNoteLabels',
     // Selects
     'orientation', 'filterStyle', 'stringLabelMode', 'stringLabelPosition',
-    'pianoNoteLabelPosition',
+    'pianoNoteLabelPosition', 'pianoHighlight',
     // Colors
     'chordNameColor', 'dotColor', 'dotTextColor', 'barreColor', 'activeKeyColor',
     'stringColor', 'fretColor', 'nutColor', 'indicatorColor', 'fretLabelColor', 'stringLabelColor',

@@ -16,7 +16,7 @@ last_updated: 2026-12-25
 - **Package manager:** pnpm 11 (`packageManager` en `package.json`; `pnpm-workspace.yaml` aprueba el script de instalación de esbuild), no npm, por los ataques a paquetes de npm de 2026
 - **Package name:** `notae`
 - **UMT repo:** `github.com/memoriainfinita/UMT`, fijado a `v0.5.0` en docs y README (CDN `UMT@v0.5.0`). Subir de versión a mano
-- **Publicado:** repo público `memoriainfinita/notae`, GPL-3.0. README y portada recomiendan la última etiqueta (`v0.2.0`): al cambiar la biblioteca, etiqueta nueva y los dos textos
+- **Publicado:** repo público `memoriainfinita/notae`, GPL-3.0. README y portada recomiendan la última etiqueta (`v0.3.0`): al cambiar la biblioteca, etiqueta nueva y los dos textos
 - **Quién la usa:** MODUS, con una copia fijada a un commit (`PINS.notae` en su `scripts/vendor.mjs`). Un push aquí no la cambia
 
 ---
@@ -92,6 +92,7 @@ Ver sección Defaults validados.
 - [consistent-sizes] Padding siempre reserva espacio para fret label (vertical: padLeft asimétrico; horizontal: fretLabelH siempre). Confirmed 2026-05.
 - [scale-frets] `frets: (number|number[])[]` — array para múltiples notas por cuerda (escalas). Confirmed 2026-05.
 - [scale-dots] `dotColors` / `dotLabels` van en paralelo a cada array de trastes; el host pone sus propios grados (notae solo sabe intervalos desde `root`). Un `0` dentro de un array se dibuja como el anillo de cuerda al aire, salvo con `showOpenNotes: false`. Hasta el 2026-12-25 venía apagado y las escalas perdían esas notas. Confirmed 2026-12.
+- [piano-highlight] `pianoHighlight` ('dot' por defecto, 'key', 'both') y `chord.highlights` tecla a tecla, que usa MODUS para iluminar solo lo que suena. Sobre la tecla iluminada se escribe en blanco o negro según contraste (`readableOn`, solo colores hex). Confirmed 2026-12.
 - [data-note] Cada tecla del piano lleva `data-note` (sostenidos + octava): el host engancha clicks por atributo, nunca por el orden de pintado (blancas y luego negras). Confirmed 2026-10.
 - [horizontal-strings] En orientación horizontal, string 0 (low) va abajo para diestros. Confirmed 2026-05.
 - [chord-name-centered] En vertical con padding asimétrico, chord name se centra sobre el GRID (`padLeft + gridW/2`), no sobre totalW. Confirmed 2026-05.
@@ -145,7 +146,7 @@ Ver sección Defaults validados.
   "pianoBlackKeyWidthRatio": 0.58, "pianoBlackKeyHeightRatio": 0.62,
   "pianoWhiteKeyRadius": 3, "pianoBlackKeyRadius": 2,
   "pianoWhiteDotOffset": 5, "pianoBlackDotOffset": 4,
-  "pianoDotRadius": 7,
+  "pianoDotRadius": 7, "pianoHighlight": "dot",
   "pianoNoteLabelSize": 11, "pianoNoteLabelOffset": 6,
   "pianoNoteLabelPosition": "bottom",
   "pianoBlackKeyLabelColor": "#555555",

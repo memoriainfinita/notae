@@ -1,6 +1,6 @@
 # notae
 
-[![jsDelivr](https://img.shields.io/badge/CDN-jsDelivr-orange)](https://cdn.jsdelivr.net/gh/memoriainfinita/notae@v0.2.0/dist/notae.js)
+[![jsDelivr](https://img.shields.io/badge/CDN-jsDelivr-orange)](https://cdn.jsdelivr.net/gh/memoriainfinita/notae@v0.3.0/dist/notae.js)
 [![Live demo](https://img.shields.io/badge/demo-GitHub%20Pages-blue)](https://memoriainfinita.github.io/notae/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
@@ -64,7 +64,7 @@ Notae.renderBowed({
 
 **Browser — CDN (jsDelivr)**
 ```html
-<script src="https://cdn.jsdelivr.net/gh/memoriainfinita/notae@v0.2.0/dist/notae.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/memoriainfinita/notae@v0.3.0/dist/notae.js"></script>
 ```
 
 Pin a version, as above. `@master` changes with every push, and browsers may keep the old file for a week.
@@ -151,7 +151,7 @@ Without `numFrets` in the style, the diagram has 5 frets, or as many as the note
 
 ### Piano
 
-![Piano examples: chord with finger numbers, a scale over two octaves with note labels, and per-key colors with degrees](docs/notae-piano.png)
+![Piano examples: chord with finger numbers, a scale over two octaves with note labels, per-key colors with degrees, and whole keys lit](docs/notae-piano.png)
 
 ```typescript
 renderPiano(chord: PianoChord, style?: StyleOptions): string
@@ -193,6 +193,9 @@ renderPiano({
 | `root?` | `string` | Root note — enables `showDegrees` |
 | `range?` | `{ from: string, to: string }` | Visible range of the keyboard; keys outside are not drawn. Without it, C3–B4 and as many octaves more as the keys need |
 | `colors?` | `(string \| null)[]` | Per-key color override |
+| `highlights?` | `('dot' \| 'key' \| 'both' \| null)[]` | How each key is marked; wins over `pianoHighlight` |
+
+An active key carries a dot. With `pianoHighlight: 'key'` in the style the whole key takes its color instead, and its finger or degree is written in black or white, whichever reads better; with `'both'` the dot stays, in that same contrast.
 
 With `showDegrees`, degrees follow the spelling: over C, `F#` is #4 and `Gb` is b5.
 
@@ -332,6 +335,10 @@ renderFretboard(chord, {
   shadowX: 2, shadowY: 3, shadowBlur: 2, shadowOpacity: 0.25,
   glowColor: '#5aaa5a', glowBlur: 2.5, glowOpacity: 0.8,
 
+  // Piano
+  activeKeyColor: '#5aaa5a',
+  pianoHighlight: 'dot',      // 'dot' | 'key' (the whole key lit) | 'both'
+
   // Hex grid
   hexCellColor: '#e8e8e8',
   hexTextColor: '#555555',
@@ -360,7 +367,7 @@ notae pairs with [UMT](https://github.com/memoriainfinita/UMT) for music theory 
 UMT generates the note data; notae renders the diagram.
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/memoriainfinita/notae@v0.2.0/dist/notae.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/memoriainfinita/notae@v0.3.0/dist/notae.js"></script>
 <script src="https://cdn.jsdelivr.net/gh/memoriainfinita/UMT@v0.5.0/dist/umt.js"></script>
 <script>
   // Chord → piano

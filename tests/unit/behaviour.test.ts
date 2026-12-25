@@ -66,6 +66,40 @@ describe('every note is drawn', () => {
   })
 })
 
+describe('lit piano keys', () => {
+  const chord = { name: '', keys: ['C4', 'C#4'], colors: ['#ffee00', '#113355'], fingers: [1, 2] }
+  const fillOf = (svg: string, note: string) => svg.match(new RegExp(`data-note="${note}"[^>]* fill="([^"]+)"`))![1]
+  const textFills = (svg: string) => [...svg.matchAll(/<text[^>]* dy="0.35em"[^>]* fill="([^"]+)">/g)].map(m => m[1])
+
+  it('a dot by default, the key untouched', () => {
+    const svg = renderPiano(chord)
+    expect(svg).toBe(renderPiano(chord, { pianoHighlight: 'dot' }))
+    expect([fillOf(svg, 'C4'), fillOf(svg, 'C#4'), dots(svg).length]).toEqual(['#ffffff', '#222222', 2])
+  })
+
+  it('the whole key in its color, without a dot, its text in what reads best', () => {
+    const svg = renderPiano(chord, { pianoHighlight: 'key' })
+    expect([fillOf(svg, 'C4'), fillOf(svg, 'C#4'), fillOf(svg, 'D4'), dots(svg).length]).toEqual(['#ffee00', '#113355', '#ffffff', 0])
+    expect(textFills(svg)).toEqual(['#000000', '#ffffff'])
+  })
+
+  it('both: the dot is seen on the key', () => {
+    const svg = renderPiano(chord, { pianoHighlight: 'both' })
+    expect([fillOf(svg, 'C4'), fillOf(svg, 'C#4')]).toEqual(['#ffee00', '#113355'])
+    expect(dots(svg).map(d => d.fill)).toEqual(['#000000', '#ffffff'])
+    expect(textFills(svg)).toEqual(['#ffee00', '#113355'])
+  })
+
+  it('key by key: some lit, the rest with their dot', () => {
+    const svg = renderPiano({ ...chord, highlights: ['key', null] })
+    expect([fillOf(svg, 'C4'), fillOf(svg, 'C#4'), dots(svg).length]).toEqual(['#ffee00', '#222222', 1])
+  })
+
+  it('a color not written in hex keeps the text color of the dots', () => {
+    expect(textFills(renderPiano({ ...chord, colors: ['tomato', 'hsl(9 9% 9%)'] }, { pianoHighlight: 'key', dotTextColor: '#abcdef' }))).toEqual(['#abcdef', '#abcdef'])
+  })
+})
+
 describe('banjo: a string that starts at a peg', () => {
   const banjo = (first: number | number[], style?: StyleOptions, more = {}) =>
     renderFretboard({ name: '', frets: [first, -1, -1, -1, -1], stringOffset: [5, 0, 0, 0, 0], tuning: ['G', 'D', 'G', 'B', 'D'], ...more }, { ...bare, ...style })

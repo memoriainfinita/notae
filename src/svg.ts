@@ -7,6 +7,19 @@ export function esc(value: unknown): string {
   return String(value).replace(/[&<>"']/g, c => ENTITIES[c])
 }
 
+/** Black or white, whichever reads better on a color; null when the color is not written in hex. */
+export function readableOn(color: string): string | null {
+  const m = color.trim().match(/^#([\da-f]{3}|[\da-f]{6})$/i)
+  if (!m) return null
+  const hex = m[1].length === 3 ? [...m[1]].map(c => c + c).join('') : m[1]
+  const [r, g, b] = [0, 2, 4].map(i => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+  return luminance > 0.179 ? '#000000' : '#ffffff'   // where both contrast the same
+}
+
 /** The style with its defaults. `undefined` counts as not given; every string comes out escaped. */
 export function resolveStyle(style: StyleOptions = {}): Required<StyleOptions> {
   const s: Record<string, unknown> = { ...DEFAULT_STYLE }

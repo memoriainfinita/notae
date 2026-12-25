@@ -1,6 +1,6 @@
 import { PianoChord, StyleOptions } from './types'
 import { CHROMATIC, readNote, spelledDegree } from './utils'
-import { esc, nameText, resolveStyle, svgWrap } from './svg'
+import { esc, nameText, readableOn, resolveStyle, svgWrap } from './svg'
 
 // X position of each semitone in white-key-width units from the left of the octave.
 // All values are pure fractions — no pixel rounding — so positions scale correctly with wW.
@@ -100,29 +100,42 @@ export function renderPiano(chord: PianoChord, style?: StyleOptions): string {
   let blacks = ''
   let dots   = ''
 
-  const drawDot = (abs: number, cx: number, cy: number) => {
+  // How the key is marked: its own fill, if any, and the dot and text on it
+  const markOf = (abs: number) => {
     const idx = chord.keys.findIndex(k => parseNote(k) === abs)
-    const color = chord.colors?.[idx]
+    const own = chord.colors?.[idx]
+    const color = own ? esc(own) : s.activeKeyColor
+    const highlight = chord.highlights?.[idx] ?? s.pianoHighlight
+    const lit = highlight === 'key' || highlight === 'both'
+    const onLit = readableOn(color) ?? s.dotTextColor
+    return {
+      idx,
+      fill: lit ? color : null,
+      dot: highlight === 'key' ? null : lit ? onLit : color,   // on a key of its own color the dot would not be seen
+      text: !lit ? s.dotTextColor : highlight === 'key' ? onLit : color,
+    }
+  }
+  const drawMark = ({ idx, dot, text: textColor }: ReturnType<typeof markOf>, cx: number, cy: number) => {
     const finger = chord.fingers?.[idx] ?? 0
-    dots += `<circle cx="${cx}" cy="${cy}" r="${dotR}" fill="${color ? esc(color) : s.activeKeyColor}"/>`
+    if (dot) dots += `<circle cx="${cx}" cy="${cy}" r="${dotR}" fill="${dot}"/>`
     const degree = s.showDegrees && chord.root ? spelledDegree(chord.root, chord.keys[idx]) : ''
     const text = degree || (s.showFingerNumbers && finger > 0 ? String(finger) : '')
-    if (text) dots += `<text x="${cx}" y="${cy}" text-anchor="middle" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.pianoFingerNumberSize}" fill="${s.dotTextColor}">${esc(text)}</text>`
+    if (text) dots += `<text x="${cx}" y="${cy}" text-anchor="middle" dy="0.35em" font-family="${s.fontFamily}" font-size="${s.pianoFingerNumberSize}" fill="${textColor}">${esc(text)}</text>`
   }
 
   for (let abs = fromAbs; abs <= toAbs; abs++) {
     const semi = abs % 12
     const black = IS_BLACK[semi]
-    const active = activeSet.has(abs)
+    const mark = activeSet.has(abs) ? markOf(abs) : null
     const x = padLeft + keyX(abs)
     const dataNote = `data-note="${CHROMATIC[semi]}${Math.floor(abs / 12)}"`
 
     if (!black) {
-      whites += `<rect ${dataNote} x="${x}" y="${padTop}" width="${wW}" height="${wH}" rx="${s.pianoWhiteKeyRadius}" fill="${s.pianoWhiteKeyColor}" stroke="${s.pianoWhiteKeyStrokeColor}" stroke-width="${s.pianoKeyStrokeWidth}"/>`
-      if (active) drawDot(abs, x + wW / 2, padTop + wH - dotR - s.pianoWhiteDotOffset)
+      whites += `<rect ${dataNote} x="${x}" y="${padTop}" width="${wW}" height="${wH}" rx="${s.pianoWhiteKeyRadius}" fill="${mark?.fill ?? s.pianoWhiteKeyColor}" stroke="${s.pianoWhiteKeyStrokeColor}" stroke-width="${s.pianoKeyStrokeWidth}"/>`
+      if (mark) drawMark(mark, x + wW / 2, padTop + wH - dotR - s.pianoWhiteDotOffset)
     } else {
-      blacks += `<rect ${dataNote} x="${x}" y="${padTop}" width="${bW}" height="${bH}" rx="${s.pianoBlackKeyRadius}" fill="${s.pianoBlackKeyColor}" stroke="${s.pianoBlackKeyStrokeColor}" stroke-width="${s.pianoKeyStrokeWidth}"/>`
-      if (active) drawDot(abs, x + bW / 2, padTop + bH - dotR - s.pianoBlackDotOffset)
+      blacks += `<rect ${dataNote} x="${x}" y="${padTop}" width="${bW}" height="${bH}" rx="${s.pianoBlackKeyRadius}" fill="${mark?.fill ?? s.pianoBlackKeyColor}" stroke="${s.pianoBlackKeyStrokeColor}" stroke-width="${s.pianoKeyStrokeWidth}"/>`
+      if (mark) drawMark(mark, x + bW / 2, padTop + bH - dotR - s.pianoBlackDotOffset)
     }
   }
 

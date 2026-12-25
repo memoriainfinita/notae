@@ -167,6 +167,12 @@
       Object.assign({ showDegrees: true }, pianoMed)
     );
 
+    // Piano — the whole key lit
+    document.getElementById('ex-piano-lit').innerHTML = Notae.renderPiano(
+      { name: 'D7', keys: ['D4', 'F#4', 'A4', 'C5'], root: 'D', range: { from: 'C4', to: 'E5' } },
+      Object.assign({ pianoHighlight: 'key', showDegrees: true }, pianoMed)
+    );
+
     // Bowed — G major scale violin
     document.getElementById('ex-bowed-scale').innerHTML = Notae.renderBowed({
       name: 'G major',

@@ -55,8 +55,8 @@ for (const file of ['index.html', 'playground.html']) {
 test('landing: every example is whole', async t => {
   const page = await open(t, 'index.html')
   const cells = page.locator('.diagram-cell svg')
-  assert.equal(await cells.count(), 15)
-  for (let i = 0; i < 15; i++) {
+  assert.equal(await cells.count(), 16)
+  for (let i = 0; i < 16; i++) {
     const { loose } = await read(page, `.diagram-cell svg >> nth=${i}`)
     assert.deepEqual(loose, [], `example ${i}`)
   }
@@ -159,6 +159,16 @@ test('playground: frets on demand or fixed, and open notes off', async t => {
   await page.click('.tweaks-tab[data-tab=general]')
   await page.uncheck('#showOpenNotes')
   assert.equal((await read(page)).rings, 0)
+})
+
+test('playground: the keys can be lit whole', async t => {
+  const page = await open(t, 'playground.html')
+  await page.selectOption('#renderer-select', 'piano')
+  await page.click('.tweaks-tab[data-tab=piano]')
+  await page.selectOption('#pianoHighlight', 'key')
+  assert.equal((await read(page)).dots, 0)
+  assert.equal(await page.locator('#diagram rect[data-note][fill="#5aaa5a"]').count(), 4)
+  assert.match(await page.locator('#code').textContent(), /"pianoHighlight": "key"/)
 })
 
 test('playground: every control has a name', async t => {

@@ -1,3 +1,5 @@
+export type PianoHighlight = 'dot' | 'key' | 'both'
+
 /**
  * Visual style overrides for any renderer. All size/spacing/offset values are in pixels
  * unless explicitly noted as a ratio or fraction. All fields are optional — omit to use
@@ -33,7 +35,7 @@ export type StyleOptions = {
   stringColor?: string
   fretColor?: string
   barreColor?: string
-  /** Fill color for active piano keys. */
+  /** Color of the active piano keys: of their dot, or of the whole key with `pianoHighlight`. */
   activeKeyColor?: string
   /** Width of one white key (px). All piano dimensions scale from this. */
   pianoWhiteKeyW?: number
@@ -56,6 +58,8 @@ export type StyleOptions = {
   pianoWhiteDotOffset?: number
   pianoBlackDotOffset?: number
   pianoDotRadius?: number
+  /** How an active key is marked: a `'dot'` on it (default), the whole `'key'` in its color, or `'both'`. */
+  pianoHighlight?: PianoHighlight
   pianoNoteLabelSize?: number
   pianoNoteLabelOffset?: number
   stringWidth?: number
@@ -176,6 +180,7 @@ export const DEFAULT_STYLE: Required<StyleOptions> = {
   pianoWhiteDotOffset: 5,
   pianoBlackDotOffset: 4,
   pianoDotRadius: 7,
+  pianoHighlight: 'dot',
   pianoNoteLabelSize: 11,
   pianoNoteLabelOffset: 6,
   stringWidth: 1,
@@ -321,8 +326,10 @@ export type PianoChord = {
   keys: string[]
   /** Finger numbers parallel to `keys`. `0` = no number shown. */
   fingers?: number[]
-  /** Per-key dot color override, parallel to `keys`. `null` = use `activeKeyColor` default. */
+  /** Per-key color override, parallel to `keys`. `null` = use `activeKeyColor` default. */
   colors?: (string | null)[]
+  /** How each key is marked, parallel to `keys`. `null` = as `pianoHighlight` says. */
+  highlights?: (PianoHighlight | null)[]
   /**
    * Visible keyboard range in scientific pitch notation. Keys outside it are not drawn. A black
    * key at either end takes the white one beside it.
